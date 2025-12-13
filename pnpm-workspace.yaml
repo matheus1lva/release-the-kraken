@@ -1,0 +1,11 @@
+packages:
+  - packages/*
+
+ignoredBuiltDependencies:
+  - '@nestjs/core'
+  - esbuild
+  - sqlite3
+  - unrs-resolver
+
+onlyBuiltDependencies:
+  - better-sqlite3
