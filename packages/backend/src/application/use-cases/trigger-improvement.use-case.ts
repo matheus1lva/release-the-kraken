@@ -4,8 +4,7 @@ import { ImprovementJob } from '../../domain/entities/improvement-job.entity';
 import { JobStatus } from '../../domain/enums/job-status.enum';
 import { ImprovementJobRepository } from '../../infrastructure/database/repositories/improvement-job.repository';
 import { CoverageFileRepository } from '../../infrastructure/database/repositories/coverage-file.repository';
-import { JobQueueService } from '../../infrastructure/queue/job-queue.service';
-import { JobProcessorService } from '../../infrastructure/queue/job-processor.service';
+import { RepositoryRepository } from '../../infrastructure/database/repositories/repository.repository';
 import {
   TriggerImprovementWithTokenDto,
   TriggerImprovementResponseDto,
@@ -13,7 +12,16 @@ import {
 
 /**
  * Use Case: Trigger Coverage Improvement
- * Orchestrates: Create job → Queue for processing → Return job ID
+ * 
+ * Creates a SINGLE job that processes ALL low-coverage files in a repository.
+ * The job will generate tests for all files and create ONE pull request.
+ * 
+ * Flow:
+ * 1. Validate repository exists
+ * 2. Find all low-coverage files (or use provided fileIds)
+ * 3. Create single ImprovementJob with all file IDs
+ * 4. Save job to database (background worker will pick it up)
+ * 5. Return job info
  */
 @Injectable()
 export class TriggerImprovementUseCase {
@@ -22,135 +30,99 @@ export class TriggerImprovementUseCase {
   constructor(
     private readonly jobRepository: ImprovementJobRepository,
     private readonly fileRepository: CoverageFileRepository,
-    private readonly jobQueue: JobQueueService,
-    private readonly jobProcessor: JobProcessorService,
+    private readonly repositoryRepository: RepositoryRepository,
   ) {}
 
   async execute(
     dto: TriggerImprovementWithTokenDto,
   ): Promise<TriggerImprovementResponseDto> {
-    // Handle repository ID (trigger for all low-coverage files)
-    if (dto.repositoryId) {
-      return this.triggerForRepository(
-        dto as TriggerImprovementWithTokenDto & { repositoryId: string },
-      );
+    this.logger.log(`Triggering improvement for repository: ${dto.repositoryId}`);
+
+    // 1. Validate repository exists
+    const repository = await this.repositoryRepository.findById(dto.repositoryId);
+    if (!repository) {
+      throw new NotFoundException(`Repository ${dto.repositoryId} not found`);
     }
 
-    // Handle single file ID
-    if (dto.fileId) {
-      return this.triggerForFile(
-        dto as TriggerImprovementWithTokenDto & { fileId: string },
+    // 2. Get files to improve
+    let filesToImprove;
+    
+    if (dto.fileIds && dto.fileIds.length > 0) {
+      // Use provided file IDs
+      const allFiles = await Promise.all(
+        dto.fileIds.map(id => this.fileRepository.findById(id))
       );
-    }
+      filesToImprove = allFiles.filter(f => f !== null);
+      
+      if (filesToImprove.length === 0) {
+        throw new NotFoundException('None of the provided file IDs were found');
+      }
+    } else {
+      // Get all low-coverage files for the repository
+      const allFiles = await this.fileRepository.findByRepositoryId(dto.repositoryId);
+      
+      if (allFiles.length === 0) {
+        throw new NotFoundException(
+          `No files found for repository ${dto.repositoryId}. Run analysis first.`,
+        );
+      }
 
-    throw new Error('Either fileId or repositoryId must be provided');
-  }
+      // Filter to files that need improvement
+      filesToImprove = allFiles.filter((file) => file.needsImprovement(80));
 
-  private async triggerForFile(
-    dto: TriggerImprovementWithTokenDto & { fileId: string },
-  ): Promise<TriggerImprovementResponseDto> {
-    this.logger.log(`Triggering improvement for file: ${dto.fileId}`);
-
-    // Fetch file to validate it exists
-    const file = await this.fileRepository.findById(dto.fileId);
-    if (!file) {
-      throw new NotFoundException(`File ${dto.fileId} not found`);
-    }
-
-    // Check if file needs improvement
-    if (!file.needsImprovement(80)) {
-      throw new Error(
-        `File ${file.filePath} already has sufficient coverage (${file.coveragePercentage}%)`,
-      );
-    }
-
-    // Create ImprovementJob domain entity
-    const job = new ImprovementJob(
-      uuidv4(),
-      JobStatus.PENDING,
-      file.id,
-      file.repositoryId,
-    );
-
-    // Save job
-    await this.jobRepository.save(job);
-
-    this.logger.log(`Job created: ${job.id}`);
-
-    // Enqueue job for processing
-    await this.jobQueue.enqueue(job, async (jobId: string) => {
-      await this.jobProcessor.processJob(jobId, dto.githubToken);
-    });
-
-    // Return response
-    return {
-      jobId: job.id,
-      fileId: file.id,
-      filePath: file.filePath,
-      status: job.status,
-      message: `Job queued for processing. File: ${file.filePath}`,
-    };
-  }
-
-  private async triggerForRepository(
-    dto: TriggerImprovementWithTokenDto & { repositoryId: string },
-  ): Promise<TriggerImprovementResponseDto> {
-    // Get all low-coverage files for the repository
-    const files = await this.fileRepository.findByRepositoryId(
-      dto.repositoryId,
-    );
-
-    if (files.length === 0) {
-      throw new NotFoundException(
-        `No files found for repository ${dto.repositoryId}`,
-      );
-    }
-
-    // Filter to files that need improvement
-    const lowCoverageFiles = files.filter((file) => file.needsImprovement(80));
-
-    if (lowCoverageFiles.length === 0) {
-      throw new Error(
-        `All files in repository ${dto.repositoryId} already have sufficient coverage`,
-      );
+      if (filesToImprove.length === 0) {
+        throw new Error(
+          `All files in repository ${repository.getFullName()} already have sufficient coverage (>= 80%)`,
+        );
+      }
     }
 
     this.logger.log(
-      `Found ${lowCoverageFiles.length} files needing improvement`,
+      `Found ${filesToImprove.length} files needing improvement in ${repository.getFullName()}`,
     );
 
-    // Create jobs for all low-coverage files
-    const jobs = lowCoverageFiles.map(
-      (file) =>
-        new ImprovementJob(
-          uuidv4(),
-          JobStatus.PENDING,
-          file.id,
-          file.repositoryId,
-        ),
+    // 3. Check for existing pending/running jobs for this repository
+    const existingJobs = await this.jobRepository.findByRepositoryId(dto.repositoryId);
+    const activeJob = existingJobs.find(j => 
+      j.status === JobStatus.PENDING || j.status === JobStatus.RUNNING
     );
-
-    // Save all jobs
-    for (const job of jobs) {
-      await this.jobRepository.save(job);
-      this.logger.log(`Job created: ${job.id} for file ${job.fileId}`);
-
-      // Enqueue job for processing
-      await this.jobQueue.enqueue(job, async (jobId: string) => {
-        await this.jobProcessor.processJob(jobId, dto.githubToken);
-      });
+    
+    if (activeJob) {
+      throw new Error(
+        `Repository ${repository.getFullName()} already has an active job (${activeJob.id}). Wait for it to complete.`,
+      );
     }
 
-    // Return response for the first job (as a representative)
-    const firstJob = jobs[0];
-    const firstFile = lowCoverageFiles[0];
+    // 4. Create single ImprovementJob with all file IDs
+    const fileIds = filesToImprove.map(f => f.id);
+    
+    const job = new ImprovementJob(
+      uuidv4(),
+      JobStatus.PENDING,
+      dto.repositoryId,
+      fileIds,
+    );
 
+    // 5. Save job to database
+    await this.jobRepository.save(job);
+
+    this.logger.log(
+      `Job created: ${job.id} with ${fileIds.length} files for ${repository.getFullName()}`,
+    );
+
+    // 6. Return response
     return {
-      jobId: firstJob.id,
-      fileId: firstFile.id,
-      filePath: firstFile.filePath,
-      status: firstJob.status,
-      message: `Created ${jobs.length} jobs for repository. First job: ${firstFile.filePath}`,
+      jobId: job.id,
+      repositoryId: dto.repositoryId,
+      repositoryName: repository.getFullName(),
+      status: job.status,
+      totalFiles: filesToImprove.length,
+      files: filesToImprove.map(f => ({
+        id: f.id,
+        filePath: f.filePath,
+        coveragePercentage: f.coveragePercentage,
+      })),
+      message: `Job created with ${filesToImprove.length} files. Use 'status ${job.id}' to check progress.`,
     };
   }
 }

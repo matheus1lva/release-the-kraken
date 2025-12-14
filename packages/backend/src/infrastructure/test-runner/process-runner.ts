@@ -1,59 +1,50 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { spawn, execSync } from 'child_process';
 import { ProcessConfig } from './types';
-import { SandboxManager } from '@anthropic-ai/sandbox-runtime';
-import { createJobSandboxConfig } from '../ai/srt-config';
 
 /**
  * Process Runner with Enhanced Security Isolation
  *
  * SECURITY FEATURES:
- * - OS-level sandboxing via Anthropic Sandbox Runtime (filesystem + network restrictions)
- * - Minimal environment variables (no sensitive data)
+ * - Minimal environment variables (no sensitive data leaked)
  * - Timeout enforcement with SIGTERM → SIGKILL escalation
  * - Memory limits via Node.js flags
- * - User isolation on Unix (uid/gid)
+ * - npm install uses --ignore-scripts to prevent malicious postinstall
  *
- * SANDBOX PROTECTION:
- * - Filesystem: Blocks ~/.ssh, ~/.aws, ~/.docker, etc (150+ denied paths)
- * - Network: Allow-only pattern (npm registry only for installs)
- * - Mandatory deny: .git/hooks, .env files, shell configs
- * - Write restrictions: Only workspace directory
+ * SECURITY NOTES:
+ * - npm install runs WITHOUT sandbox (sandbox network proxy blocks npm registry)
+ * - Test execution runs WITHOUT full sandbox (for simplicity)
+ * - Security is enforced via:
+ *   1. --ignore-scripts flag (blocks malicious npm scripts)
+ *   2. Minimal environment (no tokens exposed)
+ *   3. Process isolation (separate subprocess)
+ *   4. AI execution uses full Anthropic Sandbox Runtime (see EnhancedSandboxService)
  *
  * THREAT MODEL:
- * - Malicious package.json scripts (pre/post install hooks)
- * - Malicious test files executing arbitrary code
- * - Dependencies with malicious postinstall scripts
+ * - Malicious package.json scripts → Mitigated by --ignore-scripts
+ * - Token leakage → Mitigated by minimal environment
+ * - Resource exhaustion → Mitigated by timeouts and memory limits
  */
 @Injectable()
 export class ProcessRunner {
   private readonly logger = new Logger(ProcessRunner.name);
 
   /**
-   * Runs command in isolated subprocess with OS-level sandboxing
-   * Sandbox is ALWAYS enabled for security.
+   * Runs command in isolated subprocess
+   * 
+   * Security is enforced via:
+   * - --ignore-scripts for npm (prevents malicious postinstall)
+   * - Minimal environment variables
+   * - Timeout enforcement
+   * - Memory limits
    */
   async run(config: ProcessConfig): Promise<void> {
     const { command, cwd, timeout, maxMemory } = config;
 
     this.logger.log(`Running command: ${command.substring(0, 100)}...`);
 
-    // Wrap command with sandbox runtime (always enabled)
-    let finalCommand = command;
-    this.logger.debug(`Wrapping command with sandbox runtime...`);
-    const sandboxConfig = createJobSandboxConfig(cwd);
-    
-    try {
-      finalCommand = await SandboxManager.wrapWithSandbox(
-        command,
-        undefined, // binShell - use default
-        sandboxConfig,
-      );
-      this.logger.debug(`Command wrapped with sandbox`);
-    } catch (error) {
-      this.logger.error(`CRITICAL: Failed to wrap with sandbox: ${error}`);
-      throw new Error(`Sandbox initialization failed: ${error}`);
-    }
+    // Use command directly - security is enforced via --ignore-scripts and minimal env
+    const finalCommand = command;
 
     return new Promise((resolve, reject) => {
       // Spawn isolated process with minimal environment

@@ -1,29 +1,50 @@
 import { Command, CommandRunner } from 'nest-commander';
 import { GetJobStatusUseCase } from '../../../application/use-cases/get-job-status.use-case';
+import { ImprovementJobRepository } from '../../../infrastructure/database/repositories/improvement-job.repository';
+import { RepositoryRepository } from '../../../infrastructure/database/repositories/repository.repository';
+import { Repository } from '../../../domain/entities/repository.entity';
 import chalk from 'chalk';
 
 /**
  * CLI Command: Check Job Status
- * Usage: pnpm cli status <job-id>
+ * 
+ * Usage:
+ *   pnpm cli status <job-id>           # By job ID
+ *   pnpm cli status <repository-id>    # Latest job for repository
+ *   pnpm cli status owner/repo         # Latest job by repo name
  */
 @Command({
   name: 'status',
   description: 'Check the status of a coverage improvement job',
-  arguments: '<job-id>',
+  arguments: '<identifier>',
   options: { isDefault: false },
 })
 export class StatusCommand extends CommandRunner {
-  constructor(private readonly getJobStatusUseCase: GetJobStatusUseCase) {
+  constructor(
+    private readonly getJobStatusUseCase: GetJobStatusUseCase,
+    private readonly jobRepository: ImprovementJobRepository,
+    private readonly repositoryRepository: RepositoryRepository,
+  ) {
     super();
   }
 
   async run(inputs: string[]): Promise<void> {
-    const [jobId] = inputs;
+    const [identifier] = inputs;
 
     console.log(chalk.blue('\n🔍 Checking job status...\n'));
 
     try {
-      const job = await this.getJobStatusUseCase.execute(jobId);
+      // Determine what type of identifier this is
+      const job = await this.resolveJob(identifier);
+
+      if (!job) {
+        console.error(chalk.red(`\n❌ No job found for: ${identifier}\n`));
+        console.log(chalk.gray('Usage:'));
+        console.log(chalk.gray('  pnpm cli status <job-id>'));
+        console.log(chalk.gray('  pnpm cli status <repository-id>'));
+        console.log(chalk.gray('  pnpm cli status owner/repo'));
+        process.exit(1);
+      }
 
       // Status with color
       let statusDisplay: string;
@@ -46,12 +67,17 @@ export class StatusCommand extends CommandRunner {
 
       console.log(chalk.bold(`Job ID: ${job.id}`));
       console.log(chalk.bold(`Status: ${statusDisplay}`));
-      console.log(chalk.bold(`File: ${job.filePath || job.fileId}`));
+      console.log(chalk.bold(`Files: ${job.totalFiles}`));
+      console.log(chalk.bold(`Processed: ${job.processedFiles}/${job.totalFiles}`));
       console.log(chalk.bold(`Progress: ${job.progress}%`));
+
+      // Show progress bar
+      const progressBar = this.createProgressBar(job.progress);
+      console.log(progressBar);
 
       if (job.createdAt) {
         console.log(
-          chalk.gray(`Created: ${new Date(job.createdAt).toLocaleString()}`),
+          chalk.gray(`\nCreated: ${new Date(job.createdAt).toLocaleString()}`),
         );
       }
 
@@ -63,15 +89,19 @@ export class StatusCommand extends CommandRunner {
 
       if (job.completedAt) {
         console.log(
-          chalk.gray(
-            `Completed: ${new Date(job.completedAt).toLocaleString()}`,
-          ),
+          chalk.gray(`Completed: ${new Date(job.completedAt).toLocaleString()}`),
         );
       }
 
-      if (job.duration) {
-        const seconds = Math.floor(job.duration / 1000);
-        console.log(chalk.gray(`Duration: ${seconds}s`));
+      const duration = job.getDuration();
+      if (duration) {
+        const seconds = Math.floor(duration / 1000);
+        const minutes = Math.floor(seconds / 60);
+        const remainingSeconds = seconds % 60;
+        const durationStr = minutes > 0 
+          ? `${minutes}m ${remainingSeconds}s` 
+          : `${seconds}s`;
+        console.log(chalk.gray(`Duration: ${durationStr}`));
       }
 
       if (job.prUrl) {
@@ -89,5 +119,46 @@ export class StatusCommand extends CommandRunner {
       console.error(chalk.red(`\n❌ Error: ${errorMessage}\n`));
       process.exit(1);
     }
+  }
+
+  /**
+   * Resolves identifier to a job
+   * Supports: job ID, repository ID, or owner/repo format
+   */
+  private async resolveJob(identifier: string) {
+    // Check if it's an owner/repo format
+    if (identifier.includes('/')) {
+      const [owner, name] = identifier.split('/');
+      if (owner && name) {
+        // Generate repository ID and find latest job
+        const repoId = Repository.generateId(owner, name);
+        const job = await this.jobRepository.findLatestByRepositoryId(repoId);
+        if (job) return job;
+      }
+    }
+
+    // Try as job ID first
+    const jobById = await this.jobRepository.findById(identifier);
+    if (jobById) return jobById;
+
+    // Try as repository ID
+    const jobByRepoId = await this.jobRepository.findLatestByRepositoryId(identifier);
+    if (jobByRepoId) return jobByRepoId;
+
+    return null;
+  }
+
+  /**
+   * Creates a visual progress bar
+   */
+  private createProgressBar(progress: number): string {
+    const width = 30;
+    const filled = Math.round((progress / 100) * width);
+    const empty = width - filled;
+    
+    const filledBar = chalk.green('█'.repeat(filled));
+    const emptyBar = chalk.gray('░'.repeat(empty));
+    
+    return `[${filledBar}${emptyBar}] ${progress}%`;
   }
 }

@@ -1,16 +1,22 @@
-import { IsString, IsNotEmpty } from 'class-validator';
+import { IsString, IsNotEmpty, IsArray, IsOptional } from 'class-validator';
 
 /**
  * DTO for triggering coverage improvement (API request)
- * Note: githubToken comes from GITHUB_TOKEN environment variable
- * Either fileId OR repositoryId must be provided
+ * Triggers improvement for all low-coverage files in a repository
  */
 export class TriggerImprovementDto {
   @IsString()
-  fileId?: string;
+  @IsNotEmpty()
+  repositoryId: string;
 
-  @IsString()
-  repositoryId?: string;
+  /**
+   * Optional: specific file IDs to improve
+   * If not provided, all low-coverage files will be improved
+   */
+  @IsArray()
+  @IsString({ each: true })
+  @IsOptional()
+  fileIds?: string[];
 }
 
 /**
@@ -23,12 +29,23 @@ export class TriggerImprovementWithTokenDto extends TriggerImprovementDto {
 }
 
 /**
+ * File info in job response
+ */
+export interface JobFileInfo {
+  id: string;
+  filePath: string;
+  coveragePercentage: number;
+}
+
+/**
  * Response DTO for improvement trigger
  */
 export class TriggerImprovementResponseDto {
   jobId: string;
-  fileId: string;
-  filePath: string;
+  repositoryId: string;
+  repositoryName: string;
   status: string;
+  totalFiles: number;
+  files: JobFileInfo[];
   message: string;
 }

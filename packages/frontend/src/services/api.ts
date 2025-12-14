@@ -59,18 +59,27 @@ export class ApiService {
   }
 
   /**
-   * Triggers coverage improvement for a file
+   * Triggers coverage improvement for a repository
+   * Creates a single job that processes all low-coverage files
+   * 
+   * @param repositoryId - The repository to improve
+   * @param fileIds - Optional: specific file IDs to improve. If not provided, all low-coverage files will be improved
    */
   static async triggerImprovement(
-    fileId: string,
-    githubToken: string,
+    repositoryId: string,
+    fileIds?: string[],
   ): Promise<TriggerImprovementResponse> {
+    const body: { repositoryId: string; fileIds?: string[] } = { repositoryId };
+    if (fileIds && fileIds.length > 0) {
+      body.fileIds = fileIds;
+    }
+
     const response = await fetch(`${API_BASE_URL}/api/jobs/improve`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ fileId, githubToken }),
+      body: JSON.stringify(body),
     });
 
     if (!response.ok) {

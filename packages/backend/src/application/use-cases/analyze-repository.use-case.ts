@@ -103,7 +103,6 @@ export class AnalyzeRepositoryUseCase {
         {
           timeout: 600000, // 10 minutes
           maxMemory: 512, // 512MB
-          noNetwork: true, // Disable network
         },
       );
 

@@ -1,14 +1,23 @@
-import { Command, CommandRunner } from 'nest-commander';
+import { Command, CommandRunner, Option } from 'nest-commander';
 import { TriggerImprovementUseCase } from '../../../application/use-cases/trigger-improvement.use-case';
+import { GetJobStatusUseCase } from '../../../application/use-cases/get-job-status.use-case';
 import { CoverageFileRepository } from '../../../infrastructure/database/repositories/coverage-file.repository';
+import { ImprovementJobRepository } from '../../../infrastructure/database/repositories/improvement-job.repository';
 import { ConfigService } from '@nestjs/config';
 import chalk from 'chalk';
 
+interface ImproveCommandOptions {
+  wait?: boolean;
+}
+
 /**
  * CLI Command: Improve Coverage
- * Usage: pnpm cli improve <repository-id>
+ * Usage: pnpm cli improve <repository-id> [--wait]
  *
  * Triggers test generation jobs for ALL low-coverage files in a repository
+ * 
+ * Options:
+ * --wait, -w: Wait for job completion and show PR URL when ready
  */
 @Command({
   name: 'improve',
@@ -19,14 +28,25 @@ import chalk from 'chalk';
 export class ImproveCommand extends CommandRunner {
   constructor(
     private readonly triggerImprovementUseCase: TriggerImprovementUseCase,
+    private readonly getJobStatusUseCase: GetJobStatusUseCase,
     private readonly coverageFileRepository: CoverageFileRepository,
+    private readonly jobRepository: ImprovementJobRepository,
     private readonly configService: ConfigService,
   ) {
     super();
   }
 
-  async run(inputs: string[]): Promise<void> {
+  @Option({
+    flags: '-w, --wait',
+    description: 'Wait for job completion and show PR URL',
+  })
+  parseWait(): boolean {
+    return true;
+  }
+
+  async run(inputs: string[], options?: ImproveCommandOptions): Promise<void> {
     const [repositoryId] = inputs;
+    const shouldWait = options?.wait || false;
 
     // Get tokens from environment
     const githubToken = this.configService.get<string>('GITHUB_TOKEN') || '';
@@ -108,23 +128,102 @@ export class ImproveCommand extends CommandRunner {
         chalk.blue(`🚀 Creating ${lowCoverageFiles.length} job(s)...\n`),
       );
 
-      await this.triggerImprovementUseCase.execute({
+      const result = await this.triggerImprovementUseCase.execute({
         repositoryId,
         githubToken,
       });
 
-      console.log(chalk.green('✅ Jobs created!\n'));
-      console.log(
-        chalk.gray(`View progress: ${chalk.blue('pnpm cli list')}`),
-      );
-      console.log(
-        chalk.gray(`Dashboard: ${chalk.blue('http://localhost:5173')}\n`),
-      );
+      console.log(chalk.green('✅ Job created!\n'));
+      console.log(chalk.gray(`Job ID: ${result.jobId}`));
+      console.log(chalk.gray(`Files: ${result.totalFiles}\n`));
+
+      if (shouldWait) {
+        console.log(chalk.blue('⏳ Waiting for job to complete...\n'));
+        await this.waitForJobCompletion(result.jobId);
+      } else {
+        console.log(
+          chalk.gray(`View progress: ${chalk.blue('pnpm cli status ' + result.jobId)}`),
+        );
+        console.log(
+          chalk.gray(`Dashboard: ${chalk.blue('http://localhost:5173')}\n`),
+        );
+      }
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : String(error);
       console.error(chalk.red(`\n❌ ${errorMessage}\n`));
       process.exit(1);
+    }
+  }
+
+  /**
+   * Polls job status until completion or failure
+   */
+  private async waitForJobCompletion(jobId: string): Promise<void> {
+    const pollInterval = 3000; // 3 seconds
+    let lastProgress = -1;
+
+    while (true) {
+      try {
+        const job = await this.getJobStatusUseCase.execute(jobId);
+
+        // Show progress updates
+        if (job.progress !== lastProgress) {
+          const progressBar = this.getProgressBar(job.progress);
+          console.log(
+            chalk.gray(
+              `Progress: ${progressBar} ${job.processedFiles}/${job.totalFiles} files`,
+            ),
+          );
+          lastProgress = job.progress;
+        }
+
+        // Check if job is complete
+        if (job.status === 'COMPLETED') {
+          console.log(chalk.green('\n✅ Job completed successfully!\n'));
+          console.log(chalk.bold('Pull Request:'));
+          console.log(chalk.blue(`  ${job.prUrl}\n`));
+          return;
+        }
+
+        // Check if job failed
+        if (job.status === 'FAILED') {
+          console.log(chalk.red('\n❌ Job failed!\n'));
+          if (job.error) {
+            console.log(chalk.gray(`Error: ${job.error}\n`));
+          }
+          process.exit(1);
+        }
+
+        // Wait before next poll
+        await new Promise((resolve) => setTimeout(resolve, pollInterval));
+      } catch (error) {
+        const errorMessage =
+          error instanceof Error ? error.message : String(error);
+        console.error(chalk.red(`\n❌ Error checking job status: ${errorMessage}\n`));
+        process.exit(1);
+      }
+    }
+  }
+
+  /**
+   * Creates a simple progress bar
+   */
+  private getProgressBar(progress: number): string {
+    const barLength = 20;
+    const filled = Math.round((progress / 100) * barLength);
+    const empty = barLength - filled;
+
+    if (progress === 100) {
+      return chalk.green('█'.repeat(barLength) + ' 100%');
+    } else if (progress > 0) {
+      return (
+        chalk.blue('█'.repeat(filled)) +
+        chalk.gray('░'.repeat(empty)) +
+        ` ${progress}%`
+      );
+    } else {
+      return chalk.gray('░'.repeat(barLength) + '   0%');
     }
   }
 }

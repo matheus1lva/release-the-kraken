@@ -11,20 +11,50 @@ export function JobCard({ job }: JobCardProps) {
   const statusVariant = getStatusVariant(job.status as any);
   const isActive = isJobActive(job);
 
+  // Get display text for files
+  const fileDisplayText = job.totalFiles === 1
+    ? job.filePaths?.[0] || '1 file'
+    : `${job.totalFiles} files`;
+  
+  const progressText = job.totalFiles > 1
+    ? `${job.processedFiles}/${job.totalFiles} files processed`
+    : null;
+
   return (
     <div className="px-5 py-4 hover:bg-slate-700/20 transition-all duration-200">
       <div className="flex items-start justify-between mb-2">
         <div className="flex-1 min-w-0">
-          {/* Status and File Path */}
+          {/* Status and File Info */}
           <div className="flex items-center gap-2 mb-2">
             <Badge variant={statusVariant} animate={job.status === 'RUNNING'}>
               {job.status}
             </Badge>
-            <span className="text-sm font-mono text-slate-300 truncate">{job.filePath}</span>
+            <span className="text-sm font-mono text-slate-300 truncate">
+              {fileDisplayText}
+            </span>
           </div>
 
           {/* Repository Name */}
           <div className="text-xs text-slate-500 mb-1">{job.repositoryName}</div>
+
+          {/* File paths preview for multi-file jobs */}
+          {job.totalFiles > 1 && job.filePaths && job.filePaths.length > 0 && (
+            <div className="text-xs text-slate-400 mt-1 space-y-0.5">
+              {job.filePaths.slice(0, 3).map((path, index) => (
+                <div key={index} className="truncate font-mono">• {path}</div>
+              ))}
+              {job.totalFiles > 3 && (
+                <div className="text-slate-500">...and {job.totalFiles - 3} more</div>
+              )}
+            </div>
+          )}
+
+          {/* Progress info for running jobs */}
+          {isActive && progressText && (
+            <div className="text-xs text-blue-400 mt-2">
+              {progressText}
+            </div>
+          )}
 
           {/* Error Message */}
           {job.error && (

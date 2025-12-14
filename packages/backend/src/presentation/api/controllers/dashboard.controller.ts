@@ -127,19 +127,30 @@ export class DashboardController {
     const limitNum = limit ? parseInt(limit, 10) : 100;
     jobs = jobs.slice(0, limitNum);
 
-    // Enrich with file info
+    // Enrich with repository and file info
     const result = await Promise.all(
       jobs.map(async (job) => {
-        const file = await this.coverageFileRepository.findById(job.fileId);
         const repository = await this.repositoryRepository.findById(
           job.repositoryId,
         );
+
+        // Get file paths for display (first few files)
+        const filePaths: string[] = [];
+        for (const fileId of job.fileIds.slice(0, 3)) {
+          const file = await this.coverageFileRepository.findById(fileId);
+          if (file) {
+            filePaths.push(file.filePath);
+          }
+        }
 
         return {
           id: job.id,
           status: job.status,
           progress: job.progress,
-          filePath: file?.filePath || 'Unknown',
+          totalFiles: job.totalFiles,
+          processedFiles: job.processedFiles,
+          filePaths, // First few file paths for display
+          fileCount: job.totalFiles,
           repositoryName: repository
             ? `${repository.owner}/${repository.name}`
             : 'Unknown',

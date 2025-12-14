@@ -9,14 +9,19 @@ export class ImprovementJobMapper {
    * Converts ORM entity to domain entity
    */
   static toDomain(orm: ImprovementJobOrmEntity): ImprovementJob {
+    // Parse fileIds from JSON string
+    const fileIds = JSON.parse(orm.fileIds || '[]');
+
     const job = new ImprovementJob(
       orm.id,
       orm.status,
-      orm.fileId,
       orm.repositoryId,
+      fileIds,
       orm.prUrl,
       orm.error,
       orm.progress,
+      orm.processedFiles,
+      orm.totalFiles,
     );
 
     // Restore timestamps from ORM
@@ -34,11 +39,13 @@ export class ImprovementJobMapper {
     const orm = new ImprovementJobOrmEntity();
     orm.id = domain.id;
     orm.status = domain.status;
-    orm.fileId = domain.fileId;
     orm.repositoryId = domain.repositoryId;
+    orm.fileIds = JSON.stringify(domain.fileIds);
     orm.prUrl = domain.prUrl;
     orm.error = domain.error;
     orm.progress = domain.progress;
+    orm.processedFiles = domain.processedFiles;
+    orm.totalFiles = domain.totalFiles;
     orm.createdAt = domain.createdAt;
     orm.startedAt = domain.startedAt;
     orm.completedAt = domain.completedAt;
@@ -50,9 +57,12 @@ export class ImprovementJobMapper {
    */
   static updateOrm(domain: ImprovementJob, orm: ImprovementJobOrmEntity): void {
     orm.status = domain.status;
+    orm.fileIds = JSON.stringify(domain.fileIds);
     orm.prUrl = domain.prUrl;
     orm.error = domain.error;
     orm.progress = domain.progress;
+    orm.processedFiles = domain.processedFiles;
+    orm.totalFiles = domain.totalFiles;
     orm.startedAt = domain.startedAt;
     orm.completedAt = domain.completedAt;
   }

@@ -13,6 +13,8 @@ import { JobStatus } from '../../../domain/enums/job-status.enum';
 /**
  * TypeORM Entity for ImprovementJob
  * Maps domain ImprovementJob entity to database table
+ * 
+ * Supports multiple files per job - fileIds stored as JSON array
  */
 @Entity('improvement_jobs')
 export class ImprovementJobOrmEntity {
@@ -23,10 +25,14 @@ export class ImprovementJobOrmEntity {
   status: JobStatus;
 
   @Column('varchar')
-  fileId: string;
-
-  @Column('varchar')
   repositoryId: string;
+
+  /**
+   * JSON array of file IDs to process
+   * Stored as JSON string in SQLite
+   */
+  @Column('text')
+  fileIds: string;
 
   @Column('varchar', { nullable: true })
   prUrl?: string;
@@ -36,6 +42,12 @@ export class ImprovementJobOrmEntity {
 
   @Column('int', { default: 0 })
   progress: number;
+
+  @Column('int', { default: 0 })
+  processedFiles: number;
+
+  @Column('int', { default: 0 })
+  totalFiles: number;
 
   @CreateDateColumn()
   createdAt: Date;

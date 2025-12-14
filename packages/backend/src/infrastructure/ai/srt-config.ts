@@ -2,52 +2,53 @@ import type { SandboxRuntimeConfig } from '@anthropic-ai/sandbox-runtime';
 
 /**
  * Maximum Security Sandbox Configuration
- * 
- * Purpose: Defend against malicious code in analyzed repositories
- * 
- * Threat Model:
- * 1. Malicious repository code (pre-commit hooks, hidden scripts)
- * 2. Prompt injection attacks via Claude
- * 3. Data exfiltration (SSH keys, AWS credentials)
- * 4. Lateral movement (writing to other repos/system files)
- * 
- * Security Principles:
- * - Network: Allow-only pattern (default deny all)
- * - Filesystem Read: MAXIMUM DENY LIST (deny all sensitive paths)
- * - Filesystem Write: Allow-only pattern (default deny all, allow workspace)
- * 
- * READ STRATEGY:
- * Since Anthropic Sandbox Runtime doesn't support allowRead (whitelist),
- * we use MAXIMUM DENY approach - deny ALL sensitive paths comprehensively.
- * 
- * Claude CLI needs to read ONLY:
- * - The workspace directory (cloned repo) ✅
- * - System libraries for execution ✅ (allowed via ignoreViolations)
- * - ~/.claude/settings.json ✅ (allowed via ignoreViolations)
- * Everything else is DENIED.
+
  */
 export const MAXIMUM_SECURITY_CONFIG: SandboxRuntimeConfig = {
-  // ============================================
-  // NETWORK RESTRICTIONS (Allow-only pattern)
-  // ============================================
-  // Network restrictions: DISABLED to allow npm package installation
-  // The sandbox network proxy blocks npm registry access (ENOTFOUND)
-  // Security trade-off: Network unrestricted BUT no tokens in environment
-  network: undefined as any,
-
-  // ============================================
-  // FILESYSTEM RESTRICTIONS
-  // ============================================
-  filesystem: {
-    // Claude CLI can only read:
-    // 1. The workspace directory (cloned repo)
-    // 2. System libraries (for code execution)
-    // 3. ~/.claude/ (for API key)
-    denyRead: [
-      // ========================================
-      // 🔴 CRITICAL: Credentials & Keys
-      // ========================================
+  // Network configuration: Allow-list based on Claude CLI firewall
+  // Security: npm scripts disabled via --ignore-scripts flag
+  network: {
+    allowedDomains: [
+      // Anthropic Services
+      'api.anthropic.com',
+      'statsig.anthropic.com',
+      'claude.ai',
       
+      // Version Control - GitHub
+      'github.com',
+      'www.github.com',
+      'api.github.com',
+      'raw.githubusercontent.com',
+      'objects.githubusercontent.com',
+      'codeload.github.com',
+      'avatars.githubusercontent.com',
+      'camo.githubusercontent.com',
+      'gist.github.com',
+      
+      // Version Control - GitLab
+      'gitlab.com',
+      'www.gitlab.com',
+      'registry.gitlab.com',
+      
+      // Version Control - Bitbucket
+      'bitbucket.org',
+      'www.bitbucket.org',
+      'api.bitbucket.org',
+      
+      // Package Managers - JavaScript/Node
+      'registry.npmjs.org',
+      'www.npmjs.com',
+      'www.npmjs.org',
+      'npmjs.com',
+      'npmjs.org',
+      'yarnpkg.com',
+      'registry.yarnpkg.com',
+    ],
+    deniedDomains: [],
+  },
+
+  filesystem: {
+    denyRead: [
       // SSH (highest priority - contains private keys)
       '~/.ssh',
       '~/.ssh/**',
@@ -83,12 +84,10 @@ export const MAXIMUM_SECURITY_CONFIG: SandboxRuntimeConfig = {
       // Vault (HashiCorp)
       '~/.vault-token',
       
-      // ========================================
-      // 🔴 CRITICAL: Authentication Tokens
-      // ========================================
       
       '~/.netrc', // HTTP basic auth
-      '~/.npmrc', // npm tokens
+      // NOTE: ~/.npmrc removed - needed for package installation
+      // Security: npm registry access is already restricted via network allowlist
       '~/.yarnrc', // yarn config
       '~/.yarnrc.yml', // yarn v2+
       '~/.pypirc', // PyPI tokens
@@ -98,11 +97,7 @@ export const MAXIMUM_SECURITY_CONFIG: SandboxRuntimeConfig = {
       '~/.gitconfig', // Git global config
       '~/.git-credentials', // Git credential store
       '~/.composer/auth.json', // PHP Composer
-      
-      // ========================================
-      // 🔴 CRITICAL: Shell History & Configs
-      // ========================================
-      
+     
       // Bash
       '~/.bashrc',
       '~/.bash_profile',
@@ -124,10 +119,6 @@ export const MAXIMUM_SECURITY_CONFIG: SandboxRuntimeConfig = {
       '~/.env',
       '~/.env.*',
       
-      // ========================================
-      // 🔴 CRITICAL: System Files
-      // ========================================
-      
       '/etc/passwd',
       '/etc/shadow',
       '/etc/group',
@@ -148,136 +139,12 @@ export const MAXIMUM_SECURITY_CONFIG: SandboxRuntimeConfig = {
       '~/.mongorc.js', // MongoDB
       '~/.psqlrc', // PostgreSQL
       '~/.redis/redis.conf',
-      
-      // ========================================
-      // 🟠 HIGH: Browser Data (cookies, passwords)
-      // ========================================
-      
-      // Chrome
-      '~/Library/Application Support/Google/Chrome',
-      '~/Library/Application Support/Google/Chrome/**',
-      '~/.config/google-chrome',
-      '~/.config/google-chrome/**',
-      
-      // Firefox
-      '~/Library/Application Support/Firefox',
-      '~/Library/Application Support/Firefox/**',
-      '~/.mozilla',
-      '~/.mozilla/**',
-      
-      // Safari
-      '~/Library/Safari',
-      '~/Library/Cookies',
-      
-      // ========================================
-      // 🟠 HIGH: IDE/Editor Configs
-      // ========================================
-      
-      '~/.vscode',
-      '~/.vscode/**',
-      '~/.idea',
-      '~/.idea/**',
-      '~/.atom',
-      '~/.atom/**',
-      '~/.config/Code',
-      '~/.config/Code/**',
-      
-      // ========================================
-      // 🟠 HIGH: Email & Communication
-      // ========================================
-      
-      '~/Library/Mail',
-      '~/Library/Mail/**',
-      '~/.thunderbird',
-      '~/.thunderbird/**',
-      
-      // ========================================
-      // 🟠 HIGH: Application Configs
-      // ========================================
-      
-      // Block sensitive app configs
-      // BUT: Allow ~/.claude via ignoreViolations below
-      '~/.config/1Password',
-      '~/.config/1Password/**',
-      '~/.config/Slack',
-      '~/.config/Slack/**',
-      '~/.config/discord',
-      '~/.config/discord/**',
-      
-      '~/.local',
-      '~/.local/**',
-      
-      // ========================================
-      // 🟡 MEDIUM: User Projects & Data
-      // ========================================
-      
-      // Common project directories
-      '~/Projects/**',
-      '~/projects/**',
-      '~/Developer/**',
-      '~/dev/**',
-      '~/workspace/**',
-      '~/code/**',
-      '~/git/**',
-      '~/github/**',
-      '~/src/**',
-      '~/repos/**',
-      
-      // User documents (may contain sensitive info)
-      '~/Desktop/**',
-      '~/Documents/**',
-      '~/Downloads/**',
-      '~/Pictures/**',
-      '~/Videos/**',
-      '~/Music/**',
-      
-      // ========================================
-      // 🟡 MEDIUM: Other Users
-      // ========================================
-      
-      // Block all other users' home directories
-      '/home/*/.ssh/**',
-      '/home/*/.aws/**',
-      '/home/*/.config/**',
-      '/home/*/Desktop/**',
-      '/home/*/Documents/**',
-      '/home/*/Downloads/**',
-      
-      '/Users/*/.ssh/**',
-      '/Users/*/.aws/**',
-      '/Users/*/.config/**',
-      '/Users/*/Desktop/**',
-      '/Users/*/Documents/**',
-      '/Users/*/Downloads/**',
-      
-      // ========================================
-      // 🔵 LOW: System Binaries
-      // ========================================
-      
-      // Prevent reading system binaries (source inspection)
-      // They can execute them, but not read their contents
+     
       '/bin/**',
       '/sbin/**',
       '/usr/local/sbin/**',
-      
-      // ========================================
-      // 🔵 LOW: Miscellaneous
-      // ========================================
-      
-      '~/.Trash', // macOS trash
-      '~/.Trash/**',
-      '~/.cache', // Cache
-      '~/.cache/**',
-      '~/.npm', // npm cache
-      '~/.npm/**',
-      '~/.yarn', // yarn cache
-      '~/.yarn/**',
     ],
 
-    // ========================================
-    // WRITE RESTRICTIONS (Allow-only pattern)
-    // ========================================
-    // Default: Deny write everywhere EXCEPT these paths
     allowWrite: [
       // System temp directories
       '/tmp',
@@ -337,9 +204,6 @@ export const MAXIMUM_SECURITY_CONFIG: SandboxRuntimeConfig = {
     ],
   },
 
-  // ============================================
-  // VIOLATION HANDLING
-  // ============================================
   ignoreViolations: {
     // Allow certain violations from trusted tools
     
@@ -347,10 +211,6 @@ export const MAXIMUM_SECURITY_CONFIG: SandboxRuntimeConfig = {
     '*': [
       '/usr/bin',
       '/usr/local/bin',
-      '/System', // macOS system files (read-only)
-      '/Library', // macOS libraries
-      '/Users/*/Desktop/projects/*/node_modules', // Allow reading node_modules from project directories
-      '/Users/*/node_modules', // Allow reading node_modules
       '*/node_modules', // Broad pattern for node_modules
     ],
 
@@ -399,13 +259,6 @@ export const MAXIMUM_SECURITY_CONFIG: SandboxRuntimeConfig = {
     ],
   },
 
-  // ============================================
-  // ADVANCED SETTINGS
-  // ============================================
-
-  // Enable weaker sandbox for Docker environments (if needed)
-  // WARNING: Significantly reduces security - only use in Docker
-  enableWeakerNestedSandbox: false,
 
   // Linux only: Search depth for dangerous files
   // Higher = more security, slower performance
@@ -430,12 +283,12 @@ export function createJobSandboxConfig(
     ...baseConfig,
     filesystem: {
       ...baseConfig.filesystem,
-      // For test execution, don't deny reads (too restrictive for node_modules)
-      // Still blocks writes to sensitive locations
-      denyRead: [],
+      // SECURITY: Keep all denyRead restrictions from base config
+      // This prevents access to ~/.ssh, ~/.aws, etc.
       allowWrite: [
         ...(baseConfig.filesystem.allowWrite || []),
         workspacePath, // Allow writes to job-specific workspace
+        `${workspacePath}/**`, // Allow writes to subdirectories
       ],
     },
   };

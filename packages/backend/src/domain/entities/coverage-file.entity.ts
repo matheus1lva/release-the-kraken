@@ -55,9 +55,13 @@ export class CoverageFile {
   }
 
   /**
-   * Checks if this is a TypeScript file
+   * Checks if this is a TypeScript source file (not a test file)
    */
   isTypeScriptFile(): boolean {
-    return this.filePath.endsWith('.ts') && !this.filePath.endsWith('.test.ts');
+    return (
+      this.filePath.endsWith('.ts') &&
+      !this.filePath.endsWith('.test.ts') &&
+      !this.filePath.endsWith('.spec.ts')
+    );
   }
 }

@@ -56,6 +56,17 @@ export class ImprovementJobRepository {
   }
 
   /**
+   * Finds the latest job for a repository
+   */
+  async findLatestByRepositoryId(repositoryId: string): Promise<ImprovementJob | null> {
+    const ormEntity = await this.ormRepository.findOne({
+      where: { repositoryId },
+      order: { createdAt: 'DESC' },
+    });
+    return ormEntity ? ImprovementJobMapper.toDomain(ormEntity) : null;
+  }
+
+  /**
    * Finds all jobs with a specific status
    */
   async findByStatus(status: JobStatus): Promise<ImprovementJob[]> {
@@ -64,6 +75,20 @@ export class ImprovementJobRepository {
       order: { createdAt: 'ASC' },
     });
     return ormEntities.map((orm) => ImprovementJobMapper.toDomain(orm));
+  }
+
+  /**
+   * Finds all pending jobs
+   */
+  async findPending(): Promise<ImprovementJob[]> {
+    return this.findByStatus(JobStatus.PENDING);
+  }
+
+  /**
+   * Finds all running jobs
+   */
+  async findRunning(): Promise<ImprovementJob[]> {
+    return this.findByStatus(JobStatus.RUNNING);
   }
 
   /**

@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ImprovementJobRepository } from '../../infrastructure/database/repositories/improvement-job.repository';
-import { CoverageFileRepository } from '../../infrastructure/database/repositories/coverage-file.repository';
+import { RepositoryRepository } from '../../infrastructure/database/repositories/repository.repository';
 import {
   ListJobsResponseDto,
   JobStatusResponseDto,
@@ -8,7 +8,7 @@ import {
 
 /**
  * Use Case: List All Jobs
- * Orchestrates: Fetch all jobs → Map to DTOs
+ * Returns all jobs with basic info
  */
 @Injectable()
 export class ListJobsUseCase {
@@ -16,7 +16,7 @@ export class ListJobsUseCase {
 
   constructor(
     private readonly jobRepository: ImprovementJobRepository,
-    private readonly fileRepository: CoverageFileRepository,
+    private readonly repositoryRepository: RepositoryRepository,
   ) {}
 
   async execute(): Promise<ListJobsResponseDto> {
@@ -25,18 +25,20 @@ export class ListJobsUseCase {
     // Fetch all jobs
     const jobs = await this.jobRepository.findAll();
 
-    // Map to DTOs (with file info)
+    // Map to DTOs
     const jobDtos: JobStatusResponseDto[] = await Promise.all(
       jobs.map(async (job) => {
-        const file = await this.fileRepository.findById(job.fileId);
+        const repository = await this.repositoryRepository.findById(job.repositoryId);
         const duration = job.getDuration();
 
         return {
           id: job.id,
           status: job.status,
-          fileId: job.fileId,
-          filePath: file?.filePath,
           repositoryId: job.repositoryId,
+          repositoryName: repository?.getFullName(),
+          fileIds: job.fileIds,
+          totalFiles: job.totalFiles,
+          processedFiles: job.processedFiles,
           progress: job.progress,
           prUrl: job.prUrl,
           error: job.error,

@@ -5,10 +5,16 @@ import { AIModule } from '../ai/ai.module';
 import { FileSystemModule } from '../file-system/file-system.module';
 import { JobQueueService } from './job-queue.service';
 import { JobProcessorService } from './job-processor.service';
+import { JobWorkerService } from './job-worker.service';
 
 /**
  * Queue Module (Infrastructure Layer)
- * Provides job queue and processor for background test improvement
+ * Provides job queue, processor, and background worker for test improvement
+ *
+ * Components:
+ * - JobQueueService: In-memory queue with repository serialization (legacy, for immediate processing)
+ * - JobProcessorService: Processes jobs (generates tests, creates PRs)
+ * - JobWorkerService: Background worker that polls for pending jobs
  *
  * Dependencies:
  * - DatabaseModule: For job/file/repository repositories
@@ -18,7 +24,7 @@ import { JobProcessorService } from './job-processor.service';
  */
 @Module({
   imports: [DatabaseModule, GitHubModule, AIModule, FileSystemModule],
-  providers: [JobQueueService, JobProcessorService],
-  exports: [JobQueueService, JobProcessorService],
+  providers: [JobQueueService, JobProcessorService, JobWorkerService],
+  exports: [JobQueueService, JobProcessorService, JobWorkerService],
 })
 export class QueueModule {}

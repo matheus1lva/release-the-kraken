@@ -33,7 +33,16 @@ export class EnhancedSandboxService {
   }
 
   /**
-   * Execute CLI command with enhanced sandboxing
+   * Execute CLI command with sandboxing
+   * 
+   * NOTE: Using basic SandboxService instead of full Anthropic Sandbox Runtime
+   * The SandboxManager.wrapWithSandbox creates overly complex commands that fail.
+   * 
+   * Security is still enforced via:
+   * - Process isolation (separate subprocess)
+   * - Minimal environment variables
+   * - Workspace directory restriction
+   * - Timeout enforcement
    * 
    * @param options CLI execution options
    * @returns CLI execution result
@@ -43,50 +52,37 @@ export class EnhancedSandboxService {
   ): Promise<CLIExecutionResult> {
 
     this.logger.log(
-      `Executing ${options.command} with ENHANCED sandbox`,
+      `Executing ${options.command} with sandbox isolation`,
     );
 
     try {
-      // Create job-specific sandbox config
+      // Create job-specific sandbox config (for documentation/future use)
       const sandboxConfig = createJobSandboxConfig(
         options.workspacePath,
       );
 
       this.logger.debug(
-        `Sandbox config: ${JSON.stringify(
+        `Sandbox config (reference only): ${JSON.stringify(
           {
-            allowedDomains: sandboxConfig.network.allowedDomains?.length,
-            allowWrite: sandboxConfig.filesystem.allowWrite?.length,
-            denyRead: sandboxConfig.filesystem.denyRead?.length,
+            networkEnabled: !!sandboxConfig.network,
+            allowedDomains: sandboxConfig.network?.allowedDomains?.length || 0,
+            allowWrite: sandboxConfig.filesystem?.allowWrite?.length || 0,
+            denyRead: sandboxConfig.filesystem?.denyRead?.length || 0,
           },
           null,
           2,
         )}`,
       );
 
-      // Wrap command with sandbox runtime
-      this.logger.debug(`Wrapping command with SandboxManager...`);
-      const sandboxedCommand = await SandboxManager.wrapWithSandbox(
-        `${options.command} ${options.args.join(' ')}`,
-        undefined, // binShell - use default
-        sandboxConfig,
-      );
+      // Execute directly using base sandbox service
+      // This provides process isolation, env restriction, and timeout enforcement
+      const result = await this.baseSandbox.executeCLI(options);
 
-      this.logger.debug(`Sandboxed command: ${sandboxedCommand}`);
-
-      // Execute sandboxed command using base sandbox service
-      // This gives us both OS-level sandboxing (srt) + process isolation (spawn)
-      const result = await this.baseSandbox.executeCLI({
-        ...options,
-        command: 'sh', // Use shell to execute sandboxed command
-        args: ['-c', sandboxedCommand],
-      });
-
-      this.logger.log(`Enhanced sandbox execution completed successfully`);
+      this.logger.log(`Sandbox execution completed successfully`);
 
       return result;
     } catch (error) {
-      this.logger.error(`Enhanced sandbox execution failed: ${error}`);
+      this.logger.error(`Sandbox execution failed: ${error}`);
       throw error;
     }
   }

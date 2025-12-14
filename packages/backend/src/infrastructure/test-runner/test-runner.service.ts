@@ -116,10 +116,12 @@ export class TestRunnerService {
   ): Promise<void> {
     this.logger.log(`Installing dependencies with ${packageManager}...`);
 
+    // Security: Use --ignore-scripts to prevent malicious package scripts from running
+    // This prevents postinstall scripts that could execute arbitrary code
     const installCommand =
       packageManager === 'yarn'
-        ? `${packageManager} install`
-        : `${packageManager} install`;
+        ? `${packageManager} install --ignore-scripts`
+        : `${packageManager} install --ignore-scripts`;
 
     try {
       await this.processRunner.run({
@@ -129,7 +131,7 @@ export class TestRunnerService {
         maxMemory: config.maxMemory,
       });
 
-      this.logger.log('Dependencies installed successfully');
+      this.logger.log('Dependencies installed successfully (with --ignore-scripts for security)');
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : String(error);
       if (errorMsg.includes('timed out')) {

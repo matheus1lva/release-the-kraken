@@ -10,7 +10,8 @@ import chalk from 'chalk';
  * Usage: pnpm cli list
  * 
  * Displays:
- * - Each file's coverage percentage
+ * - Jobs grouped by repository
+ * - Number of files being processed
  * - Progress of ongoing improvements
  * - Link to PR when available
  */
@@ -62,29 +63,18 @@ export class ListCommand extends CommandRunner {
 
         const table = new Table({
           head: [
-            chalk.cyan('File'),
-            chalk.cyan('Coverage'),
+            chalk.cyan('Job ID'),
+            chalk.cyan('Files'),
             chalk.cyan('Status'),
             chalk.cyan('Progress'),
             chalk.cyan('PR Link'),
           ],
-          colWidths: [35, 12, 12, 12, 25],
+          colWidths: [20, 15, 12, 20, 25],
         });
 
         for (const job of repoJobs) {
-          const file = await this.coverageFileRepository.findById(job.fileId);
-          if (!file) continue;
-
-          // Coverage percentage
-          const coverage = `${file.coveragePercentage.toFixed(1)}%`;
-          const coloredCoverage =
-            file.coveragePercentage < 40
-              ? chalk.red(coverage)
-              : file.coveragePercentage < 70
-                ? chalk.yellow(coverage)
-                : file.coveragePercentage < 80
-                  ? chalk.blue(coverage)
-                  : chalk.green(coverage);
+          // Files info
+          const filesInfo = `${job.processedFiles}/${job.totalFiles} files`;
 
           // Status
           const statusColors = {
@@ -106,8 +96,8 @@ export class ListCommand extends CommandRunner {
             : chalk.gray('N/A');
 
           table.push([
-            file.filePath,
-            coloredCoverage,
+            job.id.substring(0, 18),
+            filesInfo,
             coloredStatus,
             progressBar,
             prLink,

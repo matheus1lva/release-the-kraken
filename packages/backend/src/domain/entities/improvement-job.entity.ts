@@ -1,8 +1,21 @@
 import { JobStatus } from '../enums/job-status.enum';
 
 /**
+ * Represents a file being processed within a job
+ */
+export interface JobFile {
+  fileId: string;
+  filePath: string;
+  status: 'pending' | 'processing' | 'completed' | 'failed';
+  error?: string;
+}
+
+/**
  * ImprovementJob domain entity (Aggregate Root)
- * Represents a test generation job for improving coverage
+ * Represents a test generation job for improving coverage of multiple files
+ * 
+ * A single job processes all low-coverage files in a repository and creates
+ * one PR with all the generated tests.
  */
 export class ImprovementJob {
   public createdAt: Date;
@@ -12,13 +25,16 @@ export class ImprovementJob {
   constructor(
     public id: string,
     public status: JobStatus,
-    public fileId: string,
     public repositoryId: string,
+    public fileIds: string[] = [],
     public prUrl?: string,
     public error?: string,
     public progress: number = 0,
+    public processedFiles: number = 0,
+    public totalFiles: number = 0,
   ) {
     this.createdAt = new Date();
+    this.totalFiles = fileIds.length;
     this.validateStatus();
   }
 
@@ -41,7 +57,7 @@ export class ImprovementJob {
     }
     this.status = JobStatus.RUNNING;
     this.startedAt = new Date();
-    this.progress = 10;
+    this.progress = 5;
   }
 
   /**
@@ -52,6 +68,19 @@ export class ImprovementJob {
       throw new Error('Progress must be between 0 and 100');
     }
     this.progress = progress;
+  }
+
+  /**
+   * Marks a file as processed and updates progress
+   */
+  markFileProcessed(): void {
+    this.processedFiles++;
+    // Calculate progress: reserve 10% for setup and 10% for PR creation
+    // Files take 80% of the progress
+    if (this.totalFiles > 0) {
+      const fileProgress = (this.processedFiles / this.totalFiles) * 80;
+      this.progress = Math.round(10 + fileProgress);
+    }
   }
 
   /**
@@ -102,5 +131,19 @@ export class ImprovementJob {
     if (!this.startedAt) return null;
     const endTime = this.completedAt || new Date();
     return endTime.getTime() - this.startedAt.getTime();
+  }
+
+  /**
+   * Gets the number of files in this job
+   */
+  getFileCount(): number {
+    return this.totalFiles;
+  }
+
+  /**
+   * Checks if job has multiple files
+   */
+  isMultiFile(): boolean {
+    return this.totalFiles > 1;
   }
 }
