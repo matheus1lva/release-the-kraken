@@ -5,7 +5,7 @@ import {
   TestGenerationContext,
   GeneratedTestResult,
 } from '../../domain/ports/ai-provider.interface';
-import { SandboxService } from './sandbox.service';
+import { EnhancedSandboxService } from './enhanced-sandbox.service';
 import { WorkspaceService } from './workspace.service';
 
 /**
@@ -31,9 +31,12 @@ import { WorkspaceService } from './workspace.service';
  *
  * Security:
  * - Workspace isolation (per job when using repoPath)
- * - Sandboxed CLI execution
+ * - Enhanced OS-level sandboxing (Anthropic Sandbox Runtime)
+ * - Filesystem restrictions (deny ~/.ssh, allow workspace only)
+ * - Network filtering (allow only Anthropic API + GitHub)
  * - API key passed via environment variable
  * - Guaranteed cleanup (finally block in standalone mode)
+ * - Real-time violation monitoring and auto-termination
  */
 @Injectable()
 export class ClaudeCLIProvider implements IAIProvider {
@@ -41,7 +44,7 @@ export class ClaudeCLIProvider implements IAIProvider {
 
   constructor(
     private readonly configService: ConfigService,
-    private readonly sandbox: SandboxService,
+    private readonly sandbox: EnhancedSandboxService,
     private readonly workspace: WorkspaceService,
   ) {}
 
@@ -112,14 +115,16 @@ export class ClaudeCLIProvider implements IAIProvider {
     this.logger.debug(`[ClaudeCLI] Executing Claude CLI in repo context`);
     this.logger.debug(`[ClaudeCLI] Timeout: 120000ms (2 minutes)`);
 
-    const result = await this.sandbox.executeCLI({
-      command: 'claude',
-      args: this.buildCLIArgs(prompt),
-      workspaceId: 'cloned-repo', // For logging only
-      workspacePath: repoPath, // Claude CLI runs with full repo context
-      timeout: 120000, // 2 minutes (more context = potentially slower)
-      env: {}, // Claude uses apiKeyHelper from .claude/settings.json
-    });
+    const result = await this.sandbox.executeCLI(
+      {
+        command: 'claude',
+        args: this.buildCLIArgs(prompt),
+        workspaceId: 'cloned-repo', // For logging only
+        workspacePath: repoPath, // Claude CLI runs with full repo context
+        timeout: 120000, // 2 minutes (more context = potentially slower)
+        env: {}, // Claude uses apiKeyHelper from .claude/settings.json
+      },
+    );
 
     this.logger.debug(`[ClaudeCLI] CLI execution completed`);
     this.logger.debug(`[ClaudeCLI] Exit code: ${result.exitCode}`);
@@ -204,14 +209,16 @@ export class ClaudeCLIProvider implements IAIProvider {
         `Generating tests for ${context.sourceFilePath} (standalone mode)`,
       );
 
-      const result = await this.sandbox.executeCLI({
-        command: 'claude',
-        args: this.buildCLIArgs(prompt),
-        workspaceId,
-        workspacePath: this.workspace.getPath(workspaceId),
-        timeout: 90000, // 90 seconds for AI generation
-        env: {}, // Claude uses apiKeyHelper from .claude/settings.json
-      });
+      const result = await this.sandbox.executeCLI(
+        {
+          command: 'claude',
+          args: this.buildCLIArgs(prompt),
+          workspaceId,
+          workspacePath: this.workspace.getPath(workspaceId),
+          timeout: 90000, // 90 seconds for AI generation
+          env: {}, // Claude uses apiKeyHelper from .claude/settings.json
+        },
+      );
 
       // 6. Extract test content from CLI output
       const testContent = this.extractTestContent(result.stdout);

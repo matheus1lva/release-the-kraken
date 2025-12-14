@@ -32,7 +32,8 @@ export class ListCommand extends CommandRunner {
     console.log(chalk.blue('\n📊 Coverage Improvement Status\n'));
 
     try {
-      const jobs = await this.listJobsUseCase.execute();
+      const response = await this.listJobsUseCase.execute();
+      const jobs = response.jobs;
 
       if (jobs.length === 0) {
         console.log(chalk.yellow('No jobs found.\n'));

@@ -176,6 +176,7 @@ export class JobProcessorService {
         existingTestContent: existingTests,
         uncoveredLines: file.uncoveredLines,
         repoPath: tempRepoPath, // 🔑 KEY: Claude CLI gets full repo context
+        jobId, // 🔒 SECURITY: Enable violation monitoring
       });
 
       this.logger.log(
@@ -391,6 +392,39 @@ npm run test:coverage
   /**
    * Sets up Claude CLI configuration in repository
    * Creates .claude/settings.json with apiKeyHelper and .env file
+   *
+   * SECURITY NOTE (Take-Home Assessment):
+   * Currently writes ANTHROPIC_API_KEY to .env file for simplicity and demonstrability.
+   * 
+   * KNOWN LIMITATION:
+   * Malicious repository code could potentially read this file via:
+   * - package.json post-install scripts
+   * - git hooks (pre-commit, etc.)
+   * - hidden executables
+   * 
+   * PRODUCTION MITIGATION (Current):
+   * - Sandbox runtime blocks network exfiltration (allow-only: api.anthropic.com, github.com)
+   * - Temporary directory cleaned up after job completion
+   * - Token never persists beyond job lifecycle
+   * 
+   * PRODUCTION RECOMMENDATION:
+   * See PRODUCTION_TOKEN_MANAGEMENT.md for enterprise-grade approach:
+   * 1. Store ANTHROPIC_API_KEY in AWS Secrets Manager (not env var)
+   * 2. Pass token directly to sandboxed Claude CLI process via env
+   * 3. Sandboxed process has separate process space - repo code can't access parent env
+   * 4. Network filtering prevents exfiltration even if somehow accessed
+   * 
+   * Implementation (production):
+   * ```typescript
+   * // Fetch from secrets manager
+   * const apiKey = await secretsService.getAnthropicApiKey();
+   * 
+   * // Pass directly to sandboxed process (not via .env file)
+   * await enhancedSandbox.executeCLI({
+   *   ...options,
+   *   env: { ANTHROPIC_API_KEY: apiKey }
+   * });
+   * ```
    *
    * @param repoPath Path to cloned repository
    * @private

@@ -1,51 +1,68 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { spawn, execSync } from 'child_process';
 import { ProcessConfig } from './types';
+import { SandboxManager } from '@anthropic-ai/sandbox-runtime';
+import { createJobSandboxConfig } from '../ai/srt-config';
 
 /**
- * Process Runner with Security Isolation
+ * Process Runner with Enhanced Security Isolation
  *
  * SECURITY FEATURES:
+ * - OS-level sandboxing via Anthropic Sandbox Runtime (filesystem + network restrictions)
  * - Minimal environment variables (no sensitive data)
  * - Timeout enforcement with SIGTERM → SIGKILL escalation
  * - Memory limits via Node.js flags
  * - User isolation on Unix (uid/gid)
- * - Network blocking (requires firewall rules or Docker)
  *
- * LIMITATIONS (without Docker):
- * - Cannot prevent file system access outside repo
- * - Cannot fully block network (needs OS-level rules)
- * - Cannot set CPU quotas (Node.js limitation)
+ * SANDBOX PROTECTION:
+ * - Filesystem: Blocks ~/.ssh, ~/.aws, ~/.docker, etc (150+ denied paths)
+ * - Network: Allow-only pattern (npm registry only for installs)
+ * - Mandatory deny: .git/hooks, .env files, shell configs
+ * - Write restrictions: Only workspace directory
  *
- * PRODUCTION RECOMMENDATION:
- * - Run in Docker container with:
- *   --network=none (no network)
- *   --user nobody (unprivileged)
- *   --read-only (immutable root)
- *   --memory=512m (hard memory limit)
- *   --cpu-quota=50000 (CPU limit)
+ * THREAT MODEL:
+ * - Malicious package.json scripts (pre/post install hooks)
+ * - Malicious test files executing arbitrary code
+ * - Dependencies with malicious postinstall scripts
  */
 @Injectable()
 export class ProcessRunner {
   private readonly logger = new Logger(ProcessRunner.name);
 
   /**
-   * Runs command in isolated subprocess
+   * Runs command in isolated subprocess with OS-level sandboxing
+   * Sandbox is ALWAYS enabled for security.
    */
   async run(config: ProcessConfig): Promise<void> {
     const { command, cwd, timeout, maxMemory } = config;
 
     this.logger.log(`Running command: ${command.substring(0, 100)}...`);
 
+    // Wrap command with sandbox runtime (always enabled)
+    let finalCommand = command;
+    this.logger.debug(`Wrapping command with sandbox runtime...`);
+    const sandboxConfig = createJobSandboxConfig(cwd);
+    
+    try {
+      finalCommand = await SandboxManager.wrapWithSandbox(
+        command,
+        undefined, // binShell - use default
+        sandboxConfig,
+      );
+      this.logger.debug(`Command wrapped with sandbox`);
+    } catch (error) {
+      this.logger.error(`CRITICAL: Failed to wrap with sandbox: ${error}`);
+      throw new Error(`Sandbox initialization failed: ${error}`);
+    }
+
     return new Promise((resolve, reject) => {
       // Spawn isolated process with minimal environment
-      const child = spawn(command, {
+      const child = spawn(finalCommand, {
         cwd,
         shell: true,
         timeout,
         stdio: ['ignore', 'pipe', 'pipe'],
 
-        // SECURITY: Minimal environment variables (prevent leaking secrets)
         env: {
           PATH: process.env.PATH, // Required for finding binaries
           HOME: process.env.HOME, // Some tools need this

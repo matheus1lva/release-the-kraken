@@ -410,9 +410,17 @@ export class GitHubService {
       : `coverage-job-${uuidv4()}`;
     const tempDir = path.join(os.tmpdir(), dirName);
     this.logger.debug(`[GitHub] cloneRepository: tempDir=${tempDir}`);
-    this.logger.debug(`[GitHub] cloneRepository: Creating temp directory...`);
-    await fs.mkdir(tempDir, { recursive: true });
-    this.logger.debug(`[GitHub] cloneRepository: Temp directory created`);
+    
+    // Clean up directory if it already exists from a previous run
+    this.logger.debug(`[GitHub] cloneRepository: Checking if directory exists...`);
+    try {
+      await fs.access(tempDir);
+      this.logger.debug(`[GitHub] cloneRepository: Directory exists, removing...`);
+      await this.cleanup(tempDir);
+      this.logger.debug(`[GitHub] cloneRepository: Old directory removed`);
+    } catch {
+      this.logger.debug(`[GitHub] cloneRepository: Directory does not exist, proceeding...`);
+    }
 
     try {
       const git: SimpleGit = simpleGit();

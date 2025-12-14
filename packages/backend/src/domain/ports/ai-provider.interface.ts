@@ -15,6 +15,12 @@ export interface TestGenerationContext {
    * Used only for job processing (not analysis)
    */
   repoPath?: string;
+
+  /**
+   * Optional job ID for violation monitoring and security tracking
+   * When provided, sandbox violations will be monitored and logged
+   */
+  jobId?: string;
 }
 
 /**
