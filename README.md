@@ -11,147 +11,12 @@ TS Coverage Improver is a NestJS-based service that:
 4. Creates pull requests with the generated tests
 5. Provides both CLI and web dashboard interfaces
 
-## Architecture
 
-This project implements **Domain-Driven Design (DDD)** with clear separation of concerns:
+## Quick Access
 
-```
-├── Domain Layer          → Pure business logic (framework-independent)
-├── Application Layer     → Use cases and orchestration
-├── Infrastructure Layer  → External services (GitHub, Claude CLI, Database)
-└── Presentation Layer    → REST API + CLI + React Dashboard
-```
+- [Future improvements](./FUTURE_IMPROVEMENTS.md)
+- [Architecture](./ARCHITECTURE.md)
 
-### Architecture Diagram
-
-```mermaid
-flowchart TB
-    subgraph Presentation["Presentation Layer"]
-        CLI["CLI Commands"]
-        API["REST API"]
-        Dashboard["React Dashboard"]
-    end
-
-    subgraph Application["Application Layer"]
-        UC1["AnalyzeRepositoryUseCase"]
-        UC2["TriggerImprovementUseCase"]
-        UC3["GetJobStatusUseCase"]
-        UC4["ListFilesUseCase"]
-    end
-
-    subgraph Domain["Domain Layer"]
-        subgraph Entities["Entities"]
-            Repo["Repository"]
-            File["CoverageFile"]
-            Job["ImprovementJob"]
-        end
-        subgraph ValueObjects["Value Objects"]
-            Coverage["CoveragePercentage"]
-            GitURL["GitHubUrl"]
-        end
-        subgraph DomainServices["Domain Services"]
-            Analyzer["CoverageAnalyzerService"]
-        end
-        subgraph Ports["Ports (Interfaces)"]
-            IRepo["IRepositoryRepository"]
-            IFile["ICoverageFileRepository"]
-            IJob["IImprovementJobRepository"]
-            IAI["IAIProvider"]
-        end
-    end
-
-    subgraph Infrastructure["Infrastructure Layer"]
-        subgraph Database["Database"]
-            SQLite["SQLite + TypeORM"]
-            RepoRepo["RepositoryRepository"]
-            FileRepo["CoverageFileRepository"]
-            JobRepo["ImprovementJobRepository"]
-        end
-        subgraph AI["AI Provider"]
-            Claude["ClaudeCLIProvider"]
-            Sandbox["EnhancedSandboxService"]
-        end
-        subgraph GitHub["GitHub Integration"]
-            GHService["GitHubService"]
-            Octokit["Octokit Client"]
-        end
-        subgraph Queue["Job Queue"]
-            JobQueue["JobQueueService"]
-            Processor["JobProcessorService"]
-        end
-        subgraph TestRunner["Test Runner"]
-            Runner["TestRunnerService"]
-            C8["c8 Coverage"]
-        end
-    end
-
-    CLI --> UC1
-    CLI --> UC2
-    CLI --> UC3
-    API --> UC1
-    API --> UC2
-    API --> UC3
-    API --> UC4
-    Dashboard --> API
-
-    UC1 --> Repo
-    UC1 --> File
-    UC2 --> Job
-    UC3 --> Job
-
-    Repo --> Coverage
-    Repo --> GitURL
-    File --> Coverage
-
-    Analyzer --> File
-
-    RepoRepo -.implements.-> IRepo
-    FileRepo -.implements.-> IFile
-    JobRepo -.implements.-> IJob
-    Claude -.implements.-> IAI
-
-    UC1 --> IRepo
-    UC1 --> IFile
-    UC1 --> GHService
-    UC1 --> Runner
-
-    UC2 --> IJob
-    UC2 --> JobQueue
-
-    JobQueue --> Processor
-    Processor --> Claude
-    Processor --> GHService
-    Claude --> Sandbox
-
-    GHService --> Octokit
-    Runner --> C8
-```
-
-### Layer Responsibilities
-
-| Layer | Responsibility | Dependencies |
-|-------|---------------|--------------|
-| **Domain** | Pure business logic, entities, value objects | None (framework-independent) |
-| **Application** | Use case orchestration, DTOs | Domain layer only |
-| **Infrastructure** | External services, persistence, AI | Domain interfaces (ports) |
-| **Presentation** | HTTP API, CLI, React dashboard | Application layer |
-
-## Features
-
-### Functional
-- GitHub repository analysis with real test execution (c8 coverage)
-- File identification (coverage < 80%) with accurate metrics
-- AI-powered test generation (Claude CLI via Anthropic Sandbox Runtime)
-- Automated pull request creation
-- Background job processing with progress tracking
-- CLI and Web Dashboard interfaces
-
-### Non-Functional
-- **Security**: Sandboxed CLI execution (Anthropic Sandbox Runtime), secure token handling
-- **Scalability**: Job serialization per repository (one job at a time per repo)
-- **Performance**: RAM disk for temporary files, fast I/O operations
-- **Reliability**: Error handling, automatic cleanup, retry support
-- **DDD Architecture**: Clean layer separation with ports & adapters pattern
 
 ## Quick Start
 
@@ -309,51 +174,7 @@ Progress: 100%
 5. Monitor job progress in real-time
 6. Click PR link when complete
 
-## Project Structure
-
-```
-kraken/
-├── packages/
-│   ├── backend/              # NestJS backend
-│   │   ├── src/
-│   │   │   ├── domain/       # Domain layer (pure business logic)
-│   │   │   │   ├── entities/     # Repository, CoverageFile, ImprovementJob
-│   │   │   │   ├── value-objects/ # CoveragePercentage, GitHubUrl
-│   │   │   │   ├── services/     # CoverageAnalyzerDomainService
-│   │   │   │   ├── ports/        # Interface definitions
-│   │   │   │   └── enums/        # JobStatus
-│   │   │   ├── application/  # Application layer (use cases)
-│   │   │   │   ├── use-cases/    # AnalyzeRepository, TriggerImprovement, etc.
-│   │   │   │   └── dto/          # Data Transfer Objects
-│   │   │   ├── infrastructure/   # Infrastructure layer
-│   │   │   │   ├── database/     # TypeORM + SQLite
-│   │   │   │   ├── github/       # Octokit integration
-│   │   │   │   ├── ai/           # Claude CLI provider
-│   │   │   │   ├── queue/        # Job queue service
-│   │   │   │   ├── test-runner/  # c8 coverage runner
-│   │   │   │   └── ramdisk/      # RAM disk for temp files
-│   │   │   └── presentation/ # Presentation layer
-│   │   │       ├── api/          # REST controllers
-│   │   │       └── cli/          # CLI commands
-│   │   └── database.sqlite   # SQLite database
-│   │
-│   └── frontend/             # React dashboard
-│       └── src/
-│           ├── components/   # React components
-│           ├── hooks/        # React Query hooks
-│           ├── services/     # API service
-│           └── types/        # TypeScript types
-│
-├── test-repo/                # Sample TypeScript project for testing
-│
-├── GLOSSARY.md               # Domain terminology
-├── SECURITY.md               # Security architecture
-└── README.md                 # This file
-```
-
 ## Security
-
-See [SECURITY.md](./SECURITY.md) for detailed security architecture.
 
 **Key Security Features:**
 
@@ -386,13 +207,3 @@ See [SECURITY.md](./SECURITY.md) for detailed security architecture.
 - Vite
 - Tailwind CSS
 - TanStack Query (React Query)
-
-## Documentation
-
-- [GLOSSARY.md](./GLOSSARY.md) - Domain terminology and concepts
-- [SECURITY.md](./SECURITY.md) - Security architecture and practices
-- [packages/frontend/README.md](./packages/frontend/README.md) - Frontend setup
-
-## License
-
-MIT
