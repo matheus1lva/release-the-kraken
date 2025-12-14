@@ -22,22 +22,6 @@ interface GeneratedTest {
 /**
  * Job Processor Service (Infrastructure Layer)
  *
- * Orchestrates the test improvement workflow for MULTIPLE files:
- * 1. Clone repository to isolated temp directory
- * 2. For each file:
- *    - Read source file and check for existing tests
- *    - Generate tests with Claude CLI (full repo context)
- *    - Write test file to cloned repo
- * 3. Create single branch with all test files
- * 4. Commit all changes and push
- * 5. Create ONE PR with all improvements
- * 6. Cleanup temp directory (ALWAYS via finally block)
- *
- * Security:
- * - Isolated temp directories per job (UUID-based)
- * - Token in memory only (never written to disk)
- * - Guaranteed cleanup via finally block
- * - Process sandboxing for Claude CLI
  */
 @Injectable()
 export class JobProcessorService {
@@ -66,9 +50,7 @@ export class JobProcessorService {
       throw new Error(`Job ${jobId} not found`);
     }
 
-    this.logger.log(
-      `Job ${jobId}: ${job.totalFiles} files to process`,
-    );
+    this.logger.log(`Job ${jobId}: ${job.totalFiles} files to process`);
 
     let tempRepoPath: string | null = null;
 
@@ -78,7 +60,9 @@ export class JobProcessorService {
       await this.jobRepository.save(job);
 
       // Fetch repository info
-      const repository = await this.repositoryRepository.findById(job.repositoryId);
+      const repository = await this.repositoryRepository.findById(
+        job.repositoryId,
+      );
       if (!repository) {
         throw new Error(`Repository ${job.repositoryId} not found`);
       }
@@ -123,38 +107,67 @@ export class JobProcessorService {
       job.updateProgress(10);
       await this.jobRepository.save(job);
 
-      // STEP 2: Generate tests for each file
-      const generatedTests: GeneratedTest[] = [];
-      
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        this.logger.log(`Processing file ${i + 1}/${files.length}: ${file.filePath}`);
+      const generatedTests = await Promise.all(
+        files.map(async (file) => {
+          try {
+            const generated = await this.generateTestsForFile(
+              file,
+              tempRepoPath!,
+              jobId,
+            );
 
-        try {
-          const generated = await this.generateTestsForFile(
-            file,
-            tempRepoPath,
-            jobId,
-          );
-          generatedTests.push(generated);
-          
-          // Mark file as processed and update progress
-          job.markFileProcessed();
-          await this.jobRepository.save(job);
-          
-          this.logger.log(`Generated tests for ${file.filePath}`);
-        } catch (error) {
-          const errorMessage = error instanceof Error ? error.message : String(error);
-          this.logger.error(`Failed to generate tests for ${file.filePath}: ${errorMessage}`);
-          // Continue with other files
-        }
-      }
+            // Mark file as processed and update progress
+            job.markFileProcessed();
+            await this.jobRepository.save(job);
+
+            this.logger.log(`Generated tests for ${file.filePath}`);
+            return generated;
+          } catch (error) {
+            const errorMessage =
+              error instanceof Error ? error.message : String(error);
+            this.logger.error(
+              `Failed to generate tests for ${file.filePath}: ${errorMessage}`,
+            );
+          }
+        }),
+      );
+
+      // for (let i = 0; i < files.length; i++) {
+      //   const file = files[i];
+      //   this.logger.log(
+      //     `Processing file ${i + 1}/${files.length}: ${file.filePath}`,
+      //   );
+
+      //   try {
+      //     const generated = await this.generateTestsForFile(
+      //       file,
+      //       tempRepoPath,
+      //       jobId,
+      //     );
+      //     generatedTests.push(generated);
+
+      //     // Mark file as processed and update progress
+      //     job.markFileProcessed();
+      //     await this.jobRepository.save(job);
+
+      //     this.logger.log(`Generated tests for ${file.filePath}`);
+      //   } catch (error) {
+      //     const errorMessage =
+      //       error instanceof Error ? error.message : String(error);
+      //     this.logger.error(
+      //       `Failed to generate tests for ${file.filePath}: ${errorMessage}`,
+      //     );
+      //     // Continue with other files
+      //   }
+      // }
 
       if (generatedTests.length === 0) {
         throw new Error('Failed to generate tests for any files');
       }
 
-      this.logger.log(`Generated tests for ${generatedTests.length}/${files.length} files`);
+      this.logger.log(
+        `Generated tests for ${generatedTests.length}/${files.length} files`,
+      );
 
       // Update progress: 90% - Tests generated
       job.updateProgress(90);
@@ -162,16 +175,20 @@ export class JobProcessorService {
 
       // STEP 3: Create branch and commit all changes
       const branchName = `improve-coverage-${repository.name}-${uuidv4().slice(0, 8)}`;
-      
+
       this.logger.log(`Creating branch: ${branchName}`);
       await this.githubService.createBranch(tempRepoPath, branchName);
 
       // Collect all test file paths
-      const testFilePaths = generatedTests.map(g => g.testFilePath);
-      
+      const testFilePaths = generatedTests
+        .filter((g) => g !== undefined)
+        .map((g) => g.testFilePath);
+
       // Build commit message
-      const commitMessage = this.buildCommitMessage(generatedTests);
-      
+      const commitMessage = this.buildCommitMessage(
+        generatedTests.filter((g) => g !== undefined),
+      );
+
       this.logger.log(`Committing ${testFilePaths.length} test files...`);
       await this.githubService.commitAndPush(
         tempRepoPath,
@@ -188,8 +205,12 @@ export class JobProcessorService {
       await this.jobRepository.save(job);
 
       // STEP 4: Create pull request
-      const prTitle = this.buildPRTitle(generatedTests);
-      const prBody = this.buildPRBody(generatedTests);
+      const prTitle = this.buildPRTitle(
+        generatedTests.filter((g) => g !== undefined),
+      );
+      const prBody = this.buildPRBody(
+        generatedTests.filter((g) => g !== undefined),
+      );
 
       this.logger.log(`Creating pull request...`);
       const prUrl = await this.createPRViaAPI(
@@ -210,7 +231,8 @@ export class JobProcessorService {
 
       this.logger.log(`Job ${jobId} completed successfully. PR: ${prUrl}`);
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
       this.logger.error(`Job ${jobId} failed: ${errorMessage}`);
 
       // Mark job as failed
@@ -291,7 +313,7 @@ Generated by TS Coverage Improver using Claude CLI
     }
 
     const fileList = tests
-      .map(t => `- ${t.sourceFilePath} (${t.coveragePercentage.toFixed(2)}%)`)
+      .map((t) => `- ${t.sourceFilePath} (${t.coveragePercentage.toFixed(2)}%)`)
       .join('\n');
 
     return `test: improve coverage for ${tests.length} files
@@ -317,10 +339,14 @@ ${fileList}`;
    */
   private buildPRBody(tests: GeneratedTest[]): string {
     const fileTable = tests
-      .map(t => `| \`${t.sourceFilePath}\` | ${t.coveragePercentage.toFixed(2)}% |`)
+      .map(
+        (t) =>
+          `| \`${t.sourceFilePath}\` | ${t.coveragePercentage.toFixed(2)}% |`,
+      )
       .join('\n');
 
-    const avgCoverage = tests.reduce((sum, t) => sum + t.coveragePercentage, 0) / tests.length;
+    const avgCoverage =
+      tests.reduce((sum, t) => sum + t.coveragePercentage, 0) / tests.length;
 
     return `## Coverage Improvement
 
@@ -412,7 +438,11 @@ npm run test:coverage
     };
 
     const settingsPath = path.join(claudeDir, 'settings.json');
-    await fs.writeFile(settingsPath, JSON.stringify(settings, null, 2), 'utf-8');
+    await fs.writeFile(
+      settingsPath,
+      JSON.stringify(settings, null, 2),
+      'utf-8',
+    );
 
     this.logger.debug(`Created Claude CLI config in ${repoPath}/.claude`);
   }

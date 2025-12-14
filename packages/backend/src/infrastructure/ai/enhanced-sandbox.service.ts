@@ -34,16 +34,7 @@ export class EnhancedSandboxService {
 
   /**
    * Execute CLI command with sandboxing
-   * 
-   * NOTE: Using basic SandboxService instead of full Anthropic Sandbox Runtime
-   * The SandboxManager.wrapWithSandbox creates overly complex commands that fail.
-   * 
-   * Security is still enforced via:
-   * - Process isolation (separate subprocess)
-   * - Minimal environment variables
-   * - Workspace directory restriction
-   * - Timeout enforcement
-   * 
+  
    * @param options CLI execution options
    * @returns CLI execution result
    */

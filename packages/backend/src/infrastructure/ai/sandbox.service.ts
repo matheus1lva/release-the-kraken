@@ -8,6 +8,7 @@ export interface CLIExecutionOptions {
   workspacePath: string;
   timeout: number;
   env?: Record<string, string>;
+  stdin?: string;
 }
 
 export interface CLIExecutionResult {
@@ -58,7 +59,9 @@ export class SandboxService {
     return new Promise((resolve, reject) => {
       // Create sandboxed environment
       const sandboxedEnv = this.createSandboxedEnv(options.env);
-      this.logger.debug(`[Sandbox] Environment variables: ${Object.keys(sandboxedEnv).join(', ')}`);
+      this.logger.debug(
+        `[Sandbox] Environment variables: ${Object.keys(sandboxedEnv).join(', ')}`,
+      );
 
       // Spawn process with strict isolation
       this.logger.debug(`[Sandbox] Spawning process...`);
@@ -73,10 +76,19 @@ export class SandboxService {
         gid: process.getgid?.() || undefined,
 
         // Capture output
-        stdio: ['ignore', 'pipe', 'pipe'],
+        stdio: [options.stdin ? 'pipe' : 'ignore', 'pipe', 'pipe'],
       });
 
       this.logger.debug(`[Sandbox] Process spawned with PID: ${child.pid}`);
+
+      // Write stdin if provided
+      if (options.stdin && child.stdin) {
+        this.logger.debug(
+          `[Sandbox] Writing ${options.stdin.length} bytes to stdin`,
+        );
+        child.stdin.write(options.stdin);
+        child.stdin.end();
+      }
 
       let stdout = '';
       let stderr = '';
@@ -124,7 +136,9 @@ export class SandboxService {
         clearTimeout(timeoutId);
 
         const executionTime = Date.now() - startTime;
-        this.logger.debug(`[Sandbox] Process closed with code ${code} after ${executionTime}ms`);
+        this.logger.debug(
+          `[Sandbox] Process closed with code ${code} after ${executionTime}ms`,
+        );
         this.logger.debug(`[Sandbox] stdout size: ${stdout.length} bytes`);
         this.logger.debug(`[Sandbox] stderr size: ${stderr.length} bytes`);
 
@@ -155,11 +169,13 @@ export class SandboxService {
           this.logger.error(`stderr: ${stderr.substring(0, 500)}`);
           this.logger.debug(`[Sandbox] Full stdout:\n${stdout}`);
           this.logger.debug(`[Sandbox] Full stderr:\n${stderr}`);
-          
+
           // Include both stdout and stderr in error message
           const errorOutput = stderr || stdout || 'No error output captured';
           reject(
-            new Error(`CLI execution failed with exit code ${code}: ${errorOutput}`),
+            new Error(
+              `CLI execution failed with exit code ${code}: ${errorOutput}`,
+            ),
           );
         }
       });
