@@ -3,11 +3,12 @@ import { GetJobStatusUseCase } from '../../../application/use-cases/get-job-stat
 import { ImprovementJobRepository } from '../../../infrastructure/database/repositories/improvement-job.repository';
 import { RepositoryRepository } from '../../../infrastructure/database/repositories/repository.repository';
 import { Repository } from '../../../domain/entities/repository.entity';
+import { JobStatus } from '../../../domain/enums/job-status.enum';
 import chalk from 'chalk';
 
 /**
  * CLI Command: Check Job Status
- * 
+ *
  * Usage:
  *   pnpm cli status <job-id>           # By job ID
  *   pnpm cli status <repository-id>    # Latest job for repository
@@ -49,16 +50,16 @@ export class StatusCommand extends CommandRunner {
       // Status with color
       let statusDisplay: string;
       switch (job.status) {
-        case 'COMPLETED':
+        case JobStatus.COMPLETED:
           statusDisplay = chalk.green('✅ COMPLETED');
           break;
-        case 'RUNNING':
+        case JobStatus.RUNNING:
           statusDisplay = chalk.yellow('⏳ RUNNING');
           break;
-        case 'PENDING':
+        case JobStatus.PENDING:
           statusDisplay = chalk.blue('📝 PENDING');
           break;
-        case 'FAILED':
+        case JobStatus.FAILED:
           statusDisplay = chalk.red('❌ FAILED');
           break;
         default:
@@ -68,7 +69,9 @@ export class StatusCommand extends CommandRunner {
       console.log(chalk.bold(`Job ID: ${job.id}`));
       console.log(chalk.bold(`Status: ${statusDisplay}`));
       console.log(chalk.bold(`Files: ${job.totalFiles}`));
-      console.log(chalk.bold(`Processed: ${job.processedFiles}/${job.totalFiles}`));
+      console.log(
+        chalk.bold(`Processed: ${job.processedFiles}/${job.totalFiles}`),
+      );
       console.log(chalk.bold(`Progress: ${job.progress}%`));
 
       // Show progress bar
@@ -89,7 +92,9 @@ export class StatusCommand extends CommandRunner {
 
       if (job.completedAt) {
         console.log(
-          chalk.gray(`Completed: ${new Date(job.completedAt).toLocaleString()}`),
+          chalk.gray(
+            `Completed: ${new Date(job.completedAt).toLocaleString()}`,
+          ),
         );
       }
 
@@ -98,9 +103,8 @@ export class StatusCommand extends CommandRunner {
         const seconds = Math.floor(duration / 1000);
         const minutes = Math.floor(seconds / 60);
         const remainingSeconds = seconds % 60;
-        const durationStr = minutes > 0 
-          ? `${minutes}m ${remainingSeconds}s` 
-          : `${seconds}s`;
+        const durationStr =
+          minutes > 0 ? `${minutes}m ${remainingSeconds}s` : `${seconds}s`;
         console.log(chalk.gray(`Duration: ${durationStr}`));
       }
 
@@ -142,7 +146,8 @@ export class StatusCommand extends CommandRunner {
     if (jobById) return jobById;
 
     // Try as repository ID
-    const jobByRepoId = await this.jobRepository.findLatestByRepositoryId(identifier);
+    const jobByRepoId =
+      await this.jobRepository.findLatestByRepositoryId(identifier);
     if (jobByRepoId) return jobByRepoId;
 
     return null;
@@ -155,10 +160,10 @@ export class StatusCommand extends CommandRunner {
     const width = 30;
     const filled = Math.round((progress / 100) * width);
     const empty = width - filled;
-    
+
     const filledBar = chalk.green('█'.repeat(filled));
     const emptyBar = chalk.gray('░'.repeat(empty));
-    
+
     return `[${filledBar}${emptyBar}] ${progress}%`;
   }
 }

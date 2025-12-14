@@ -1,9 +1,16 @@
-import { Controller, Get, Query, Param, BadRequestException } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Query,
+  Param,
+  BadRequestException,
+} from '@nestjs/common';
 import { RepositoryRepository } from '../../../infrastructure/database/repositories/repository.repository';
 import { CoverageFileRepository } from '../../../infrastructure/database/repositories/coverage-file.repository';
 import { ImprovementJobRepository } from '../../../infrastructure/database/repositories/improvement-job.repository';
 import { GitHubService } from '../../../infrastructure/github/github.service';
 import { ConfigService } from '@nestjs/config';
+import { JobStatus } from '../../../domain/enums/job-status.enum';
 
 /**
  * Dashboard Controller
@@ -29,18 +36,16 @@ export class DashboardController {
     const repositories = await this.repositoryRepository.findAll();
     const allJobs = await this.jobRepository.findAll();
 
-    const pendingJobs = allJobs.filter((j) => j.status === 'PENDING').length;
-    const runningJobs = allJobs.filter((j) => j.status === 'RUNNING').length;
-    const completedJobs = allJobs.filter((j) => j.status === 'COMPLETED').length;
-    const failedJobs = allJobs.filter((j) => j.status === 'FAILED').length;
+    const countByStatus = (status: JobStatus) =>
+      allJobs.filter((j) => j.status === status).length;
 
     return {
       totalRepositories: repositories.length,
       totalJobs: allJobs.length,
-      pendingJobs,
-      runningJobs,
-      completedJobs,
-      failedJobs,
+      pendingJobs: countByStatus(JobStatus.PENDING),
+      runningJobs: countByStatus(JobStatus.RUNNING),
+      completedJobs: countByStatus(JobStatus.COMPLETED),
+      failedJobs: countByStatus(JobStatus.FAILED),
     };
   }
 
@@ -86,9 +91,8 @@ export class DashboardController {
    */
   @Get('repositories/:id/files')
   async getRepositoryFiles(@Query('id') repositoryId: string) {
-    const files = await this.coverageFileRepository.findByRepositoryId(
-      repositoryId,
-    );
+    const files =
+      await this.coverageFileRepository.findByRepositoryId(repositoryId);
 
     return files.map((file) => ({
       id: file.id,
@@ -113,9 +117,9 @@ export class DashboardController {
   ) {
     let jobs = await this.jobRepository.findAll();
 
-    // Filter by status
     if (status) {
-      jobs = jobs.filter((j) => j.status === status.toUpperCase());
+      const statusEnum = status.toUpperCase() as JobStatus;
+      jobs = jobs.filter((j) => j.status === statusEnum);
     }
 
     // Filter by repository
@@ -160,19 +164,18 @@ export class DashboardController {
           createdAt: job.createdAt,
           startedAt: job.startedAt,
           completedAt: job.completedAt,
-          duration: job.completedAt && job.startedAt
-            ? Math.round(
-                (job.completedAt.getTime() - job.startedAt.getTime()) / 1000,
-              )
-            : null,
+          duration:
+            job.completedAt && job.startedAt
+              ? Math.round(
+                  (job.completedAt.getTime() - job.startedAt.getTime()) / 1000,
+                )
+              : null,
         };
       }),
     );
 
     // Sort by creation date (newest first)
-    return result.sort(
-      (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
-    );
+    return result.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
 
   /**
@@ -192,7 +195,7 @@ export class DashboardController {
   async getActiveJobs() {
     const allJobs = await this.getJobs();
     return allJobs.filter(
-      (j) => j.status === 'PENDING' || j.status === 'RUNNING',
+      (j) => j.status === JobStatus.PENDING || j.status === JobStatus.RUNNING,
     );
   }
 
@@ -237,12 +240,12 @@ export class DashboardController {
 
       // Build coverage map
       const coverageMap: Record<number, 'covered' | 'uncovered'> = {};
-      
+
       // Mark all lines as covered by default
       for (let i = 1; i <= lines.length; i++) {
         coverageMap[i] = 'covered';
       }
-      
+
       // Mark uncovered lines
       file.uncoveredLines.forEach((lineNum) => {
         coverageMap[lineNum] = 'uncovered';
@@ -262,7 +265,9 @@ export class DashboardController {
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : String(error);
-      throw new BadRequestException(`Failed to fetch file content: ${errorMessage}`);
+      throw new BadRequestException(
+        `Failed to fetch file content: ${errorMessage}`,
+      );
     }
   }
 }

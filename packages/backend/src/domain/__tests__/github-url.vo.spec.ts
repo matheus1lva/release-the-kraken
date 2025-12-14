@@ -100,7 +100,9 @@ describe('GitHubUrl Value Object', () => {
     it('should return GitHub API URL', () => {
       const url = GitHubUrl.create('https://github.com/facebook/react');
 
-      expect(url.getApiUrl()).toBe('https://api.github.com/repos/facebook/react');
+      expect(url.getApiUrl()).toBe(
+        'https://api.github.com/repos/facebook/react',
+      );
     });
   });
 

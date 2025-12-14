@@ -5,6 +5,7 @@ import { JobStatus } from '../../domain/enums/job-status.enum';
 import { ImprovementJobRepository } from '../../infrastructure/database/repositories/improvement-job.repository';
 import { CoverageFileRepository } from '../../infrastructure/database/repositories/coverage-file.repository';
 import { RepositoryRepository } from '../../infrastructure/database/repositories/repository.repository';
+import { CoverageFile } from '../../domain/entities/coverage-file.entity';
 import {
   TriggerImprovementWithTokenDto,
   TriggerImprovementResponseDto,
@@ -12,10 +13,10 @@ import {
 
 /**
  * Use Case: Trigger Coverage Improvement
- * 
+ *
  * Creates a SINGLE job that processes ALL low-coverage files in a repository.
  * The job will generate tests for all files and create ONE pull request.
- * 
+ *
  * Flow:
  * 1. Validate repository exists
  * 2. Find all low-coverage files (or use provided fileIds)
@@ -36,38 +37,39 @@ export class TriggerImprovementUseCase {
   async execute(
     dto: TriggerImprovementWithTokenDto,
   ): Promise<TriggerImprovementResponseDto> {
-    this.logger.log(`Triggering improvement for repository: ${dto.repositoryId}`);
+    this.logger.log(
+      `Triggering improvement for repository: ${dto.repositoryId}`,
+    );
 
-    // 1. Validate repository exists
-    const repository = await this.repositoryRepository.findById(dto.repositoryId);
+    const repository = await this.repositoryRepository.findById(
+      dto.repositoryId,
+    );
     if (!repository) {
       throw new NotFoundException(`Repository ${dto.repositoryId} not found`);
     }
 
-    // 2. Get files to improve
-    let filesToImprove;
-    
+    let filesToImprove: CoverageFile[];
+
     if (dto.fileIds && dto.fileIds.length > 0) {
-      // Use provided file IDs
       const allFiles = await Promise.all(
-        dto.fileIds.map(id => this.fileRepository.findById(id))
+        dto.fileIds.map((id) => this.fileRepository.findById(id)),
       );
-      filesToImprove = allFiles.filter(f => f !== null);
-      
+      filesToImprove = allFiles.filter((f): f is CoverageFile => f !== null);
+
       if (filesToImprove.length === 0) {
         throw new NotFoundException('None of the provided file IDs were found');
       }
     } else {
-      // Get all low-coverage files for the repository
-      const allFiles = await this.fileRepository.findByRepositoryId(dto.repositoryId);
-      
+      const allFiles = await this.fileRepository.findByRepositoryId(
+        dto.repositoryId,
+      );
+
       if (allFiles.length === 0) {
         throw new NotFoundException(
           `No files found for repository ${dto.repositoryId}. Run analysis first.`,
         );
       }
 
-      // Filter to files that need improvement
       filesToImprove = allFiles.filter((file) => file.needsImprovement(80));
 
       if (filesToImprove.length === 0) {
@@ -81,21 +83,21 @@ export class TriggerImprovementUseCase {
       `Found ${filesToImprove.length} files needing improvement in ${repository.getFullName()}`,
     );
 
-    // 3. Check for existing pending/running jobs for this repository
-    const existingJobs = await this.jobRepository.findByRepositoryId(dto.repositoryId);
-    const activeJob = existingJobs.find(j => 
-      j.status === JobStatus.PENDING || j.status === JobStatus.RUNNING
+    const existingJobs = await this.jobRepository.findByRepositoryId(
+      dto.repositoryId,
     );
-    
+    const activeJob = existingJobs.find(
+      (j) => j.status === JobStatus.PENDING || j.status === JobStatus.RUNNING,
+    );
+
     if (activeJob) {
       throw new Error(
         `Repository ${repository.getFullName()} already has an active job (${activeJob.id}). Wait for it to complete.`,
       );
     }
 
-    // 4. Create single ImprovementJob with all file IDs
-    const fileIds = filesToImprove.map(f => f.id);
-    
+    const fileIds = filesToImprove.map((f) => f.id);
+
     const job = new ImprovementJob(
       uuidv4(),
       JobStatus.PENDING,
@@ -103,21 +105,19 @@ export class TriggerImprovementUseCase {
       fileIds,
     );
 
-    // 5. Save job to database
     await this.jobRepository.save(job);
 
     this.logger.log(
       `Job created: ${job.id} with ${fileIds.length} files for ${repository.getFullName()}`,
     );
 
-    // 6. Return response
     return {
       jobId: job.id,
       repositoryId: dto.repositoryId,
       repositoryName: repository.getFullName(),
       status: job.status,
       totalFiles: filesToImprove.length,
-      files: filesToImprove.map(f => ({
+      files: filesToImprove.map((f) => ({
         id: f.id,
         filePath: f.filePath,
         coveragePercentage: f.coveragePercentage,

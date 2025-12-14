@@ -13,7 +13,7 @@ import { JobStatus } from '../../../domain/enums/job-status.enum';
 /**
  * TypeORM Entity for ImprovementJob
  * Maps domain ImprovementJob entity to database table
- * 
+ *
  * Supports multiple files per job - fileIds stored as JSON array
  */
 @Entity('improvement_jobs')

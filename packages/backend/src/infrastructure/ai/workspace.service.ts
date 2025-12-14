@@ -39,7 +39,9 @@ export class WorkspaceService implements OnModuleInit {
 
     this.logger.log(`Workspace base directory: ${this.baseDir}`);
     if (this.ramdisk.isEnabled()) {
-      this.logger.log('✅ Using RAM disk for AI workspaces (maximum performance)');
+      this.logger.log(
+        '✅ Using RAM disk for AI workspaces (maximum performance)',
+      );
     }
   }
 
@@ -71,7 +73,7 @@ export class WorkspaceService implements OnModuleInit {
   private async setupClaudeConfig(workspaceId: string): Promise<void> {
     const workspacePath = this.getPath(workspaceId);
     const claudeDir = path.join(workspacePath, '.claude');
-    
+
     // Create .claude directory
     await fs.mkdir(claudeDir, { recursive: true });
 
@@ -80,7 +82,7 @@ export class WorkspaceService implements OnModuleInit {
     if (!apiKey) {
       throw new Error('ANTHROPIC_API_KEY environment variable not found');
     }
-    
+
     await fs.writeFile(
       path.join(workspacePath, '.env'),
       `ANTHROPIC_API_KEY=${apiKey}\n`,

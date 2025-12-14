@@ -345,7 +345,9 @@ export class GitHubService {
     token: string,
   ): Promise<string> {
     this.logger.log(`Fetching default branch for ${owner}/${repo}`);
-    this.logger.debug(`[GitHub] getDefaultBranch: owner=${owner}, repo=${repo}`);
+    this.logger.debug(
+      `[GitHub] getDefaultBranch: owner=${owner}, repo=${repo}`,
+    );
 
     const octokit = new Octokit({ auth: token });
 
@@ -357,14 +359,16 @@ export class GitHubService {
 
       const defaultBranch = repoData.default_branch;
       this.logger.debug(`[GitHub] getDefaultBranch: Found ${defaultBranch}`);
-      
+
       return defaultBranch;
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : String(error);
       this.logger.error(`Failed to fetch default branch: ${errorMessage}`);
-      this.logger.debug(`[GitHub] getDefaultBranch: Error details=${error instanceof Error ? error.stack : 'no stack'}`);
-      
+      this.logger.debug(
+        `[GitHub] getDefaultBranch: Error details=${error instanceof Error ? error.stack : 'no stack'}`,
+      );
+
       // Fallback to 'main' if API call fails
       this.logger.warn(`Falling back to 'main' as default branch`);
       return 'main';
@@ -401,8 +405,12 @@ export class GitHubService {
       `Cloning ${owner}/${repo}${branch ? ` (branch: ${branch})` : ' (default branch)'}`,
     );
     this.logger.debug(`[GitHub] cloneRepository: owner=${owner}, repo=${repo}`);
-    this.logger.debug(`[GitHub] cloneRepository: branch=${branch || 'default'}`);
-    this.logger.debug(`[GitHub] cloneRepository: repoHash=${repoHash || 'none'}`);
+    this.logger.debug(
+      `[GitHub] cloneRepository: branch=${branch || 'default'}`,
+    );
+    this.logger.debug(
+      `[GitHub] cloneRepository: repoHash=${repoHash || 'none'}`,
+    );
     this.logger.debug(`[GitHub] cloneRepository: token length=${token.length}`);
 
     // Create isolated temp directory
@@ -414,25 +422,37 @@ export class GitHubService {
     const tempDir = path.join(this.ramdisk.getTempDir(), dirName);
     this.logger.debug(`[GitHub] cloneRepository: tempDir=${tempDir}`);
     if (this.ramdisk.isEnabled()) {
-      this.logger.debug(`[GitHub] cloneRepository: Using RAM disk for maximum performance`);
+      this.logger.debug(
+        `[GitHub] cloneRepository: Using RAM disk for maximum performance`,
+      );
     }
-    
+
     // Clean up directory if it already exists from a previous run
-    this.logger.debug(`[GitHub] cloneRepository: Checking if directory exists...`);
+    this.logger.debug(
+      `[GitHub] cloneRepository: Checking if directory exists...`,
+    );
     try {
       await fs.access(tempDir);
-      this.logger.debug(`[GitHub] cloneRepository: Directory exists, removing...`);
+      this.logger.debug(
+        `[GitHub] cloneRepository: Directory exists, removing...`,
+      );
       await this.cleanup(tempDir);
       this.logger.debug(`[GitHub] cloneRepository: Old directory removed`);
     } catch {
-      this.logger.debug(`[GitHub] cloneRepository: Directory does not exist, proceeding...`);
+      this.logger.debug(
+        `[GitHub] cloneRepository: Directory does not exist, proceeding...`,
+      );
     }
 
     try {
       const git: SimpleGit = simpleGit();
-      this.logger.debug(`[GitHub] cloneRepository: Building authenticated URL...`);
+      this.logger.debug(
+        `[GitHub] cloneRepository: Building authenticated URL...`,
+      );
       const authenticatedUrl = this.buildAuthenticatedUrl(owner, repo, token);
-      this.logger.debug(`[GitHub] cloneRepository: Authenticated URL built (token redacted)`);
+      this.logger.debug(
+        `[GitHub] cloneRepository: Authenticated URL built (token redacted)`,
+      );
 
       // Clone with depth=1 for speed (we only need current state)
       // If branch is specified, use it; otherwise git will use the default branch
@@ -445,7 +465,9 @@ export class GitHubService {
         cloneOptions['--branch'] = branch;
       }
 
-      this.logger.debug(`[GitHub] cloneRepository: Clone options=${JSON.stringify(cloneOptions)}`);
+      this.logger.debug(
+        `[GitHub] cloneRepository: Clone options=${JSON.stringify(cloneOptions)}`,
+      );
       this.logger.debug(`[GitHub] cloneRepository: Starting git clone...`);
       await git.clone(authenticatedUrl, tempDir, cloneOptions as any);
       this.logger.debug(`[GitHub] cloneRepository: Git clone completed`);
@@ -454,12 +476,16 @@ export class GitHubService {
       return tempDir;
     } catch (error) {
       // Cleanup on failure
-      this.logger.debug(`[GitHub] cloneRepository: Clone failed, cleaning up...`);
+      this.logger.debug(
+        `[GitHub] cloneRepository: Clone failed, cleaning up...`,
+      );
       await this.cleanup(tempDir);
       const errorMessage =
         error instanceof Error ? error.message : String(error);
       this.logger.error(`Failed to clone repository: ${errorMessage}`);
-      this.logger.debug(`[GitHub] cloneRepository: Error details=${error instanceof Error ? error.stack : 'no stack'}`);
+      this.logger.debug(
+        `[GitHub] cloneRepository: Error details=${error instanceof Error ? error.stack : 'no stack'}`,
+      );
       throw new Error(`Failed to clone repository: ${errorMessage}`);
     }
   }
@@ -486,7 +512,9 @@ export class GitHubService {
       const errorMessage =
         error instanceof Error ? error.message : String(error);
       this.logger.error(`Failed to create branch: ${errorMessage}`);
-      this.logger.debug(`[GitHub] createBranch: Error details=${error instanceof Error ? error.stack : 'no stack'}`);
+      this.logger.debug(
+        `[GitHub] createBranch: Error details=${error instanceof Error ? error.stack : 'no stack'}`,
+      );
       throw new Error(`Failed to create branch: ${errorMessage}`);
     }
   }
@@ -514,14 +542,20 @@ export class GitHubService {
     repo: string,
   ): Promise<void> {
     this.logger.log(`Committing and pushing to ${branchName}`);
-      this.logger.debug(`[GitHub] commitAndPush: repoPath=${repoPath}`);
-      this.logger.debug(`[GitHub] commitAndPush: filePaths=${JSON.stringify(filePaths)}`);
-      this.logger.debug(`[GitHub] commitAndPush: message=${message.split('\n')[0]}`);
-      this.logger.debug(`[GitHub] commitAndPush: branchName=${branchName}`);
-      this.logger.debug(`[GitHub] commitAndPush: owner=${owner}`);
-      this.logger.debug(`[GitHub] commitAndPush: repo=${repo}`);
-      this.logger.debug(`[GitHub] commitAndPush: token length=${token.length}`);
-      this.logger.debug(`[GitHub] commitAndPush: token (first 10 + last 4): ${token.substring(0, 10)}...${token.substring(token.length - 4)}`);
+    this.logger.debug(`[GitHub] commitAndPush: repoPath=${repoPath}`);
+    this.logger.debug(
+      `[GitHub] commitAndPush: filePaths=${JSON.stringify(filePaths)}`,
+    );
+    this.logger.debug(
+      `[GitHub] commitAndPush: message=${message.split('\n')[0]}`,
+    );
+    this.logger.debug(`[GitHub] commitAndPush: branchName=${branchName}`);
+    this.logger.debug(`[GitHub] commitAndPush: owner=${owner}`);
+    this.logger.debug(`[GitHub] commitAndPush: repo=${repo}`);
+    this.logger.debug(`[GitHub] commitAndPush: token length=${token.length}`);
+    this.logger.debug(
+      `[GitHub] commitAndPush: token (first 10 + last 4): ${token.substring(0, 10)}...${token.substring(token.length - 4)}`,
+    );
 
     try {
       const git: SimpleGit = simpleGit(repoPath);
@@ -538,39 +572,61 @@ export class GitHubService {
       this.logger.debug(`[GitHub] commitAndPush: Commit created`);
 
       // Push with authenticated URL (token inline, never persisted)
-      this.logger.debug(`[GitHub] commitAndPush: Building authenticated URL...`);
+      this.logger.debug(
+        `[GitHub] commitAndPush: Building authenticated URL...`,
+      );
       const authenticatedUrl = this.buildAuthenticatedUrl(owner, repo, token);
-      this.logger.debug(`[GitHub] commitAndPush: Authenticated URL built (token redacted)`);
-      
+      this.logger.debug(
+        `[GitHub] commitAndPush: Authenticated URL built (token redacted)`,
+      );
+
       // List current remotes before adding new one
       const remotesBefore = await git.getRemotes(true);
-      this.logger.debug(`[GitHub] commitAndPush: Current remotes BEFORE: ${JSON.stringify(remotesBefore)}`);
-      
+      this.logger.debug(
+        `[GitHub] commitAndPush: Current remotes BEFORE: ${JSON.stringify(remotesBefore)}`,
+      );
+
       // Add temporary remote with authentication
       const tempRemoteName = 'temp-authenticated';
-      this.logger.debug(`[GitHub] commitAndPush: Adding temporary remote '${tempRemoteName}'...`);
-      this.logger.debug(`[GitHub] commitAndPush: Authenticated URL (redacted): https://x-access-token:***@github.com/${owner}/${repo}.git`);
+      this.logger.debug(
+        `[GitHub] commitAndPush: Adding temporary remote '${tempRemoteName}'...`,
+      );
+      this.logger.debug(
+        `[GitHub] commitAndPush: Authenticated URL (redacted): https://x-access-token:***@github.com/${owner}/${repo}.git`,
+      );
       await git.addRemote(tempRemoteName, authenticatedUrl);
       this.logger.debug(`[GitHub] commitAndPush: Temporary remote added`);
-      
+
       // List remotes after adding
       const remotesAfter = await git.getRemotes(true);
-      this.logger.debug(`[GitHub] commitAndPush: Current remotes AFTER: ${JSON.stringify(remotesAfter)}`);
-      
+      this.logger.debug(
+        `[GitHub] commitAndPush: Current remotes AFTER: ${JSON.stringify(remotesAfter)}`,
+      );
+
       try {
         // Push to temporary authenticated remote (without --set-upstream to avoid origin fallback)
-        this.logger.debug(`[GitHub] commitAndPush: Pushing to ${tempRemoteName}/${branchName}...`);
-        this.logger.debug(`[GitHub] commitAndPush: Push command: git push ${tempRemoteName} ${branchName}`);
+        this.logger.debug(
+          `[GitHub] commitAndPush: Pushing to ${tempRemoteName}/${branchName}...`,
+        );
+        this.logger.debug(
+          `[GitHub] commitAndPush: Push command: git push ${tempRemoteName} ${branchName}`,
+        );
         await git.push(tempRemoteName, branchName);
-        this.logger.debug(`[GitHub] commitAndPush: Push completed successfully`);
+        this.logger.debug(
+          `[GitHub] commitAndPush: Push completed successfully`,
+        );
       } finally {
         // Always remove temporary remote (security: don't leave token in git config)
-        this.logger.debug(`[GitHub] commitAndPush: Removing temporary remote...`);
+        this.logger.debug(
+          `[GitHub] commitAndPush: Removing temporary remote...`,
+        );
         try {
           await git.removeRemote(tempRemoteName);
           this.logger.debug(`[GitHub] commitAndPush: Temporary remote removed`);
         } catch (removeError) {
-          this.logger.warn(`[GitHub] commitAndPush: Failed to remove temporary remote: ${removeError}`);
+          this.logger.warn(
+            `[GitHub] commitAndPush: Failed to remove temporary remote: ${removeError}`,
+          );
           // Continue anyway - cleanup will delete the entire directory
         }
       }
@@ -580,7 +636,9 @@ export class GitHubService {
       const errorMessage =
         error instanceof Error ? error.message : String(error);
       this.logger.error(`Failed to commit and push: ${errorMessage}`);
-      this.logger.debug(`[GitHub] commitAndPush: Error details=${error instanceof Error ? error.stack : 'no stack'}`);
+      this.logger.debug(
+        `[GitHub] commitAndPush: Error details=${error instanceof Error ? error.stack : 'no stack'}`,
+      );
       throw new Error(`Failed to commit and push: ${errorMessage}`);
     }
   }
@@ -603,7 +661,9 @@ export class GitHubService {
       const errorMessage =
         error instanceof Error ? error.message : String(error);
       this.logger.warn(`Failed to cleanup ${tempDir}: ${errorMessage}`);
-      this.logger.debug(`[GitHub] cleanup: Error details=${error instanceof Error ? error.stack : 'no stack'}`);
+      this.logger.debug(
+        `[GitHub] cleanup: Error details=${error instanceof Error ? error.stack : 'no stack'}`,
+      );
       // Don't throw - cleanup failures shouldn't break the job
     }
   }

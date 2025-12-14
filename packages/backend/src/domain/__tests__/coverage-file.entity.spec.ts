@@ -37,20 +37,24 @@ describe('CoverageFile Entity', () => {
 
     it('should throw error for coverage below 0', () => {
       expect(
-        () =>
-          new CoverageFile('file-123', 'src/file.ts', -5, [], 'repo-123'),
+        () => new CoverageFile('file-123', 'src/file.ts', -5, [], 'repo-123'),
       ).toThrow('Coverage percentage must be between 0 and 100');
     });
 
     it('should throw error for coverage above 100', () => {
       expect(
-        () =>
-          new CoverageFile('file-123', 'src/file.ts', 105, [], 'repo-123'),
+        () => new CoverageFile('file-123', 'src/file.ts', 105, [], 'repo-123'),
       ).toThrow('Coverage percentage must be between 0 and 100');
     });
 
     it('should accept 0% coverage', () => {
-      const file = new CoverageFile('file-123', 'src/file.ts', 0, [], 'repo-123');
+      const file = new CoverageFile(
+        'file-123',
+        'src/file.ts',
+        0,
+        [],
+        'repo-123',
+      );
       expect(file.coveragePercentage).toBe(0);
     });
 

@@ -43,11 +43,9 @@ export class AnalyzeRepositoryUseCase {
     let tempRepoPath: string | null = null;
 
     try {
-      // 1. Parse GitHub URL
       const repoData = Repository.fromUrl(dto.repoUrl);
       const repositoryId = Repository.generateId(repoData.owner, repoData.name);
 
-      // 2. Fetch actual default branch from GitHub API
       this.logger.log(`Fetching repository info from GitHub API...`);
       const defaultBranch = await this.githubService.getDefaultBranch(
         repoData.owner,
@@ -56,7 +54,6 @@ export class AnalyzeRepositoryUseCase {
       );
       this.logger.log(`Default branch: ${defaultBranch}`);
 
-      // 3. Create Repository domain entity with actual default branch
       const repository = new Repository(
         repositoryId,
         repoData.url,
@@ -65,22 +62,18 @@ export class AnalyzeRepositoryUseCase {
         defaultBranch,
       );
 
-      // 2. Validate repository
       if (!repository.isValidForAnalysis()) {
         throw new Error('Invalid repository URL');
       }
 
-      // 3. Check if repository already analyzed (using deterministic hash ID)
       const existing = await this.repositoryRepository.findById(repositoryId);
       if (existing) {
         this.logger.log(
           `Repository already analyzed: ${repositoryId} (${repository.getFullName()})`,
         );
-        // Delete old coverage files for re-analysis
         await this.coverageFileRepository.deleteByRepositoryId(repositoryId);
       }
 
-      // 4. Clone repository for analysis (using hash-based directory)
       this.logger.log(
         `Cloning ${repository.owner}/${repository.name} for analysis...`,
       );
@@ -88,32 +81,29 @@ export class AnalyzeRepositoryUseCase {
         repository.owner,
         repository.name,
         dto.githubToken,
-        undefined, // Let Git detect default branch automatically
-        repositoryId, // Use hash as directory name
+        undefined,
+        repositoryId,
       );
       this.logger.log(
         `Repository cloned to ${tempRepoPath} (ID: ${repositoryId})`,
       );
 
-      // 5. Run tests with c8 to get real coverage
       this.logger.log('Running tests with c8 coverage...');
 
       const coverageResult = await this.testRunner.runTestsWithCoverage(
         tempRepoPath,
         {
-          timeout: 600000, // 10 minutes
-          maxMemory: 512, // 512MB
+          timeout: 600000,
+          maxMemory: 512,
         },
       );
 
-      // If test execution failed, throw error (no fallback)
       if (!coverageResult.success) {
         throw new Error(
           `Test execution failed: ${coverageResult.reason} - ${coverageResult.error}`,
         );
       }
 
-      // Create CoverageFile entities from real coverage data
       const coverageFiles = coverageResult.files!.map((data) => {
         return new CoverageFile(
           uuidv4(),
@@ -133,12 +123,10 @@ export class AnalyzeRepositoryUseCase {
         `Successfully analyzed ${coverageFiles.length} TypeScript files with real coverage`,
       );
 
-      // 6. Identify files needing improvement (< 80% coverage)
       const lowCoverageFiles = coverageFiles.filter(
         (file) => file.coveragePercentage < 80,
       );
 
-      // 7. Save to database
       await this.repositoryRepository.save(repository);
       await this.coverageFileRepository.saveAll(coverageFiles);
 
@@ -146,7 +134,6 @@ export class AnalyzeRepositoryUseCase {
         `Analysis complete. ${lowCoverageFiles.length} files need improvement`,
       );
 
-      // 8. Map to response DTO
       return {
         repositoryId: repository.id,
         owner: repository.owner,
@@ -164,7 +151,6 @@ export class AnalyzeRepositoryUseCase {
         recommendation: this.buildRecommendation(),
       };
     } finally {
-      // CRITICAL: Always cleanup temp directory
       if (tempRepoPath) {
         this.logger.log(`Cleaning up temp repository: ${tempRepoPath}`);
         await this.githubService.cleanup(tempRepoPath);

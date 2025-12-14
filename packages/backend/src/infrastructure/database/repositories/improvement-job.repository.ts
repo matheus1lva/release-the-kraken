@@ -58,7 +58,9 @@ export class ImprovementJobRepository {
   /**
    * Finds the latest job for a repository
    */
-  async findLatestByRepositoryId(repositoryId: string): Promise<ImprovementJob | null> {
+  async findLatestByRepositoryId(
+    repositoryId: string,
+  ): Promise<ImprovementJob | null> {
     const ormEntity = await this.ormRepository.findOne({
       where: { repositoryId },
       order: { createdAt: 'DESC' },

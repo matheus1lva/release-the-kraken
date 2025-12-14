@@ -64,25 +64,14 @@ export class TestRunnerService {
         `Timeout: ${config.timeout}ms, Memory: ${config.maxMemory}MB`,
       );
 
-      // 1. Detect package manager
       const packageManager = await this.packageManagerDetector.detect(repoPath);
-
-      // 2. Install dependencies
       await this.installDependencies(repoPath, packageManager, config);
-
-      // 3. Build test command
       const testCommand = await this.testCommandBuilder.build(
         repoPath,
         packageManager,
       );
-
-      // 4. Run tests with c8
       await this.runTests(repoPath, testCommand, config);
-
-      // 5. Parse coverage
       const coverage = await this.parseCoverage(repoPath);
-
-      // 6. Filter to TypeScript only
       const tsCoverage = this.filterTypeScriptOnly(coverage);
 
       if (tsCoverage.length === 0) {
@@ -131,7 +120,9 @@ export class TestRunnerService {
         maxMemory: config.maxMemory,
       });
 
-      this.logger.log('Dependencies installed successfully (with --ignore-scripts for security)');
+      this.logger.log(
+        'Dependencies installed successfully (with --ignore-scripts for security)',
+      );
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : String(error);
       if (errorMsg.includes('timed out')) {

@@ -1,15 +1,19 @@
-import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleInit,
+  OnModuleDestroy,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ImprovementJobRepository } from '../database/repositories/improvement-job.repository';
 import { JobProcessorService } from './job-processor.service';
-import { JobStatus } from '../../domain/enums/job-status.enum';
 
 /**
  * Background Job Worker Service
- * 
+ *
  * Polls the database for pending jobs and processes them.
  * Ensures only one job per repository runs at a time (serialization).
- * 
+ *
  * Features:
  * - Configurable poll interval
  * - Graceful shutdown
@@ -22,7 +26,7 @@ export class JobWorkerService implements OnModuleInit, OnModuleDestroy {
   private pollInterval: NodeJS.Timeout | null = null;
   private isProcessing = false;
   private isShuttingDown = false;
-  
+
   // Track which repositories have active jobs
   private readonly activeRepositories = new Set<string>();
 
@@ -36,10 +40,13 @@ export class JobWorkerService implements OnModuleInit, OnModuleDestroy {
    * Start the background worker on module init
    */
   onModuleInit() {
-    const pollIntervalMs = this.configService.get<number>('JOB_POLL_INTERVAL_MS') || 5000;
-    
-    this.logger.log(`Starting job worker with ${pollIntervalMs}ms poll interval`);
-    
+    const pollIntervalMs =
+      this.configService.get<number>('JOB_POLL_INTERVAL_MS') || 5000;
+
+    this.logger.log(
+      `Starting job worker with ${pollIntervalMs}ms poll interval`,
+    );
+
     this.pollInterval = setInterval(() => {
       this.pollAndProcessJobs();
     }, pollIntervalMs);
@@ -63,9 +70,9 @@ export class JobWorkerService implements OnModuleInit, OnModuleDestroy {
     // Wait for current processing to complete (with timeout)
     const maxWaitMs = 30000; // 30 seconds
     const startTime = Date.now();
-    
+
     while (this.isProcessing && Date.now() - startTime < maxWaitMs) {
-      await new Promise(resolve => setTimeout(resolve, 100));
+      await new Promise((resolve) => setTimeout(resolve, 100));
     }
 
     if (this.isProcessing) {
@@ -121,7 +128,8 @@ export class JobWorkerService implements OnModuleInit, OnModuleDestroy {
         }
       }
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
       this.logger.error(`Error polling for jobs: ${errorMessage}`);
     } finally {
       this.isProcessing = false;
@@ -137,18 +145,19 @@ export class JobWorkerService implements OnModuleInit, OnModuleDestroy {
     try {
       // Get GitHub token from environment
       const githubToken = this.configService.get<string>('GITHUB_TOKEN');
-      
+
       if (!githubToken) {
         throw new Error('GITHUB_TOKEN not configured - cannot process jobs');
       }
 
       await this.jobProcessor.processJob(jobId, githubToken);
-      
+
       this.logger.log(`Job ${jobId} completed successfully`);
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
       this.logger.error(`Job ${jobId} failed: ${errorMessage}`);
-      
+
       // Job failure is already handled by JobProcessorService
       // which marks the job as FAILED in the database
     }

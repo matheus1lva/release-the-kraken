@@ -28,7 +28,9 @@ export class ListJobsUseCase {
     // Map to DTOs
     const jobDtos: JobStatusResponseDto[] = await Promise.all(
       jobs.map(async (job) => {
-        const repository = await this.repositoryRepository.findById(job.repositoryId);
+        const repository = await this.repositoryRepository.findById(
+          job.repositoryId,
+        );
         const duration = job.getDuration();
 
         return {

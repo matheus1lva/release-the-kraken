@@ -3,9 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ApiModule } from './presentation/api/api.module';
 import { RamdiskModule } from './infrastructure/ramdisk/ramdisk.module';
 import { SandboxManager } from '@anthropic-ai/sandbox-runtime';
-import {
-    getSandboxConfig,
-} from './infrastructure/ai/srt-config';
+import { getSandboxConfig } from './infrastructure/ai/srt-config';
 
 /**
  * Root Application Module
@@ -58,15 +56,9 @@ export class AppModule implements OnModuleInit {
         `   - Filesystem: ${sandboxConfig.filesystem.allowWrite?.length || 0} allowed write paths`,
       );
     } catch (error) {
-      this.logger.error(
-        `❌ Failed to initialize Sandbox Runtime: ${error}`,
-      );
-      this.logger.error(
-        '   Enhanced sandboxing will be unavailable',
-      );
-      this.logger.error(
-        '   Ensure dependencies are installed:',
-      );
+      this.logger.error(`❌ Failed to initialize Sandbox Runtime: ${error}`);
+      this.logger.error('   Enhanced sandboxing will be unavailable');
+      this.logger.error('   Ensure dependencies are installed:');
       this.logger.error('     - macOS: brew install ripgrep');
       this.logger.error(
         '     - Linux: apt-get install bubblewrap socat ripgrep',

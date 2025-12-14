@@ -9,8 +9,7 @@ export class ImprovementJobMapper {
    * Converts ORM entity to domain entity
    */
   static toDomain(orm: ImprovementJobOrmEntity): ImprovementJob {
-    // Parse fileIds from JSON string
-    const fileIds = JSON.parse(orm.fileIds || '[]');
+    const fileIds = JSON.parse(orm.fileIds || '[]') as string[];
 
     const job = new ImprovementJob(
       orm.id,

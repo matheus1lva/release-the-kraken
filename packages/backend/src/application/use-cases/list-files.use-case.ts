@@ -26,23 +26,16 @@ export class ListLowCoverageFilesUseCase {
       `Listing low coverage files for repository: ${repositoryId}`,
     );
 
-    // Validate repository exists
     const repository = await this.repositoryRepository.findById(repositoryId);
     if (!repository) {
       throw new NotFoundException(`Repository ${repositoryId} not found`);
     }
 
-    // Fetch all files for repository
     const files = await this.fileRepository.findByRepositoryId(repositoryId);
-
-    // Filter TypeScript files
     const tsFiles = this.coverageAnalyzer.filterTypeScriptFiles(files);
-
-    // Identify files needing improvement
     const lowCoverageFiles =
       this.coverageAnalyzer.identifyFilesNeedingImprovement(tsFiles, threshold);
 
-    // Map to DTOs
     return lowCoverageFiles.map((file) => ({
       id: file.id,
       filePath: file.filePath,

@@ -86,24 +86,20 @@ export class JobProcessorService {
 
       this.logger.log(`Found ${files.length} files to improve`);
 
-      // Update progress: 5% - Starting
       job.updateProgress(5);
       await this.jobRepository.save(job);
 
-      // STEP 1: Clone repository
       this.logger.log(`Cloning ${repository.getFullName()}...`);
       tempRepoPath = await this.githubService.cloneRepository(
         repository.owner,
         repository.name,
         githubToken,
-        undefined, // Auto-detect default branch
+        undefined,
       );
       this.logger.log(`Cloned to ${tempRepoPath}`);
 
-      // Setup Claude CLI config
       await this.setupClaudeConfig(tempRepoPath);
 
-      // Update progress: 10% - Cloned
       job.updateProgress(10);
       await this.jobRepository.save(job);
 
@@ -116,7 +112,6 @@ export class JobProcessorService {
               jobId,
             );
 
-            // Mark file as processed and update progress
             job.markFileProcessed();
             await this.jobRepository.save(job);
 
@@ -131,35 +126,6 @@ export class JobProcessorService {
           }
         }),
       );
-
-      // for (let i = 0; i < files.length; i++) {
-      //   const file = files[i];
-      //   this.logger.log(
-      //     `Processing file ${i + 1}/${files.length}: ${file.filePath}`,
-      //   );
-
-      //   try {
-      //     const generated = await this.generateTestsForFile(
-      //       file,
-      //       tempRepoPath,
-      //       jobId,
-      //     );
-      //     generatedTests.push(generated);
-
-      //     // Mark file as processed and update progress
-      //     job.markFileProcessed();
-      //     await this.jobRepository.save(job);
-
-      //     this.logger.log(`Generated tests for ${file.filePath}`);
-      //   } catch (error) {
-      //     const errorMessage =
-      //       error instanceof Error ? error.message : String(error);
-      //     this.logger.error(
-      //       `Failed to generate tests for ${file.filePath}: ${errorMessage}`,
-      //     );
-      //     // Continue with other files
-      //   }
-      // }
 
       if (generatedTests.length === 0) {
         throw new Error('Failed to generate tests for any files');
@@ -200,11 +166,9 @@ export class JobProcessorService {
         repository.name,
       );
 
-      // Update progress: 95% - Pushed
       job.updateProgress(95);
       await this.jobRepository.save(job);
 
-      // STEP 4: Create pull request
       const prTitle = this.buildPRTitle(
         generatedTests.filter((g) => g !== undefined),
       );
@@ -225,7 +189,6 @@ export class JobProcessorService {
 
       this.logger.log(`Pull request created: ${prUrl}`);
 
-      // Mark job as completed
       job.markAsCompleted(prUrl);
       await this.jobRepository.save(job);
 
@@ -235,13 +198,11 @@ export class JobProcessorService {
         error instanceof Error ? error.message : String(error);
       this.logger.error(`Job ${jobId} failed: ${errorMessage}`);
 
-      // Mark job as failed
       job.markAsFailed(errorMessage);
       await this.jobRepository.save(job);
 
       throw error;
     } finally {
-      // CRITICAL: ALWAYS cleanup temp directory
       if (tempRepoPath) {
         this.logger.log(`Cleaning up temp repository: ${tempRepoPath}`);
         await this.githubService.cleanup(tempRepoPath);

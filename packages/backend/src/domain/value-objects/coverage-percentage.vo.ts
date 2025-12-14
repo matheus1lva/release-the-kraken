@@ -77,14 +77,18 @@ export class CoveragePercentage {
   /**
    * Checks if coverage needs improvement (below threshold)
    */
-  needsImprovement(threshold: number = CoveragePercentage.DEFAULT_THRESHOLD): boolean {
+  needsImprovement(
+    threshold: number = CoveragePercentage.DEFAULT_THRESHOLD,
+  ): boolean {
     return this.value < threshold;
   }
 
   /**
    * Gets the gap to reach the threshold
    */
-  getGapToThreshold(threshold: number = CoveragePercentage.DEFAULT_THRESHOLD): number {
+  getGapToThreshold(
+    threshold: number = CoveragePercentage.DEFAULT_THRESHOLD,
+  ): number {
     if (this.value >= threshold) {
       return 0;
     }
@@ -94,7 +98,9 @@ export class CoveragePercentage {
   /**
    * Gets the coverage status category
    */
-  getStatus(threshold: number = CoveragePercentage.DEFAULT_THRESHOLD): 'GOOD' | 'MEDIUM' | 'LOW' {
+  getStatus(
+    threshold: number = CoveragePercentage.DEFAULT_THRESHOLD,
+  ): 'GOOD' | 'MEDIUM' | 'LOW' {
     if (this.value >= threshold) {
       return 'GOOD';
     }

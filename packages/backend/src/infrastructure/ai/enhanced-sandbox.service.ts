@@ -5,30 +5,26 @@ import {
   CLIExecutionOptions,
   CLIExecutionResult,
 } from './sandbox.service';
-import {
-  createJobSandboxConfig,
-} from './srt-config';
+import { createJobSandboxConfig } from './srt-config';
 
 /**
  * Enhanced Sandbox Service (Infrastructure Layer)
- * 
+ *
  * Wraps SandboxService with Anthropic Sandbox Runtime for maximum security
- * 
+ *
  * Security Features:
  * - OS-level filesystem restrictions (bubblewrap/sandbox-exec)
  * - Network filtering via proxy (allow-only pattern)
  * - Unix socket blocking (prevents Docker escape)
  * - Maximum deny list for filesystem reads
- * 
+ *
  * Sandbox is ALWAYS ENABLED for security.
  */
 @Injectable()
 export class EnhancedSandboxService {
   private readonly logger = new Logger(EnhancedSandboxService.name);
 
-  constructor(
-    private readonly baseSandbox: SandboxService,
-  ) {
+  constructor(private readonly baseSandbox: SandboxService) {
     this.logger.log('Enhanced Sandbox initialized: ALWAYS ENABLED');
   }
 
@@ -38,19 +34,12 @@ export class EnhancedSandboxService {
    * @param options CLI execution options
    * @returns CLI execution result
    */
-  async executeCLI(
-    options: CLIExecutionOptions,
-  ): Promise<CLIExecutionResult> {
-
-    this.logger.log(
-      `Executing ${options.command} with sandbox isolation`,
-    );
+  async executeCLI(options: CLIExecutionOptions): Promise<CLIExecutionResult> {
+    this.logger.log(`Executing ${options.command} with sandbox isolation`);
 
     try {
       // Create job-specific sandbox config (for documentation/future use)
-      const sandboxConfig = createJobSandboxConfig(
-        options.workspacePath,
-      );
+      const sandboxConfig = createJobSandboxConfig(options.workspacePath);
 
       this.logger.debug(
         `Sandbox config (reference only): ${JSON.stringify(
@@ -80,17 +69,14 @@ export class EnhancedSandboxService {
 
   /**
    * Execute command with custom sandbox config
-   * 
+   *
    * Advanced usage: Override default sandbox config
    */
   async executeCLIWithConfig(
     options: CLIExecutionOptions,
     customConfig: any,
   ): Promise<CLIExecutionResult> {
-
-    this.logger.log(
-      `Executing ${options.command} with CUSTOM sandbox config`,
-    );
+    this.logger.log(`Executing ${options.command} with CUSTOM sandbox config`);
 
     try {
       // Wrap command with custom config
@@ -117,18 +103,11 @@ export class EnhancedSandboxService {
   /**
    * Check if enhanced sandboxing is available on this platform
    */
-  isAvailable(): boolean {
+  async isAvailable(): Promise<boolean> {
     // Check if srt command is available
-    try {
-      const { execSync } = require('child_process');
-      execSync('which srt', { stdio: 'ignore' });
-      return true;
-    } catch {
-      this.logger.warn(
-        'srt command not found - enhanced sandboxing unavailable',
-      );
-      return false;
-    }
+    const { execSync } = await import('child_process');
+    execSync('which srt', { stdio: 'ignore' });
+    return true;
   }
 
   /**

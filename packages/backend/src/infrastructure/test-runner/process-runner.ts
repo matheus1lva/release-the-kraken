@@ -31,7 +31,7 @@ export class ProcessRunner {
 
   /**
    * Runs command in isolated subprocess
-   * 
+   *
    * Security is enforced via:
    * - --ignore-scripts for npm (prevents malicious postinstall)
    * - Minimal environment variables

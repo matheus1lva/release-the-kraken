@@ -115,21 +115,23 @@ export class ClaudeCLIProvider implements IAIProvider {
     this.logger.debug(`[ClaudeCLI] Executing Claude CLI in repo context`);
     this.logger.debug(`[ClaudeCLI] Timeout: 120000ms (2 minutes)`);
 
-    const result = await this.sandbox.executeCLI(
-      {
-        command: 'claude',
-        args: this.buildCLIArgs(prompt),
-        workspaceId: 'cloned-repo', // For logging only
-        workspacePath: repoPath, // Claude CLI runs with full repo context
-        timeout: 120000, // 2 minutes (more context = potentially slower)
-        env: {}, // Claude uses apiKeyHelper from .claude/settings.json
-      },
-    );
+    const result = await this.sandbox.executeCLI({
+      command: 'claude',
+      args: this.buildCLIArgs(prompt),
+      workspaceId: 'cloned-repo', // For logging only
+      workspacePath: repoPath, // Claude CLI runs with full repo context
+      timeout: 120000, // 2 minutes (more context = potentially slower)
+      env: {}, // Claude uses apiKeyHelper from .claude/settings.json
+    });
 
     this.logger.debug(`[ClaudeCLI] CLI execution completed`);
     this.logger.debug(`[ClaudeCLI] Exit code: ${result.exitCode}`);
-    this.logger.debug(`[ClaudeCLI] Stdout length: ${result.stdout.length} bytes`);
-    this.logger.debug(`[ClaudeCLI] Stderr length: ${result.stderr.length} bytes`);
+    this.logger.debug(
+      `[ClaudeCLI] Stdout length: ${result.stdout.length} bytes`,
+    );
+    this.logger.debug(
+      `[ClaudeCLI] Stderr length: ${result.stderr.length} bytes`,
+    );
     if (result.stderr) {
       this.logger.debug(`[ClaudeCLI] Stderr content:\n${result.stderr}`);
     }
@@ -137,7 +139,9 @@ export class ClaudeCLIProvider implements IAIProvider {
     // Extract test content from CLI output
     this.logger.debug(`[ClaudeCLI] Extracting test content from CLI output`);
     const testContent = this.extractTestContent(result.stdout);
-    this.logger.debug(`[ClaudeCLI] Extracted test content length: ${testContent.length} characters`);
+    this.logger.debug(
+      `[ClaudeCLI] Extracted test content length: ${testContent.length} characters`,
+    );
     this.logger.verbose(`[ClaudeCLI] Extracted test content:\n${testContent}`);
 
     // Validate generated tests
@@ -209,16 +213,14 @@ export class ClaudeCLIProvider implements IAIProvider {
         `Generating tests for ${context.sourceFilePath} (standalone mode)`,
       );
 
-      const result = await this.sandbox.executeCLI(
-        {
-          command: 'claude',
-          args: this.buildCLIArgs(prompt),
-          workspaceId,
-          workspacePath: this.workspace.getPath(workspaceId),
-          timeout: 90000, // 90 seconds for AI generation
-          env: {}, // Claude uses apiKeyHelper from .claude/settings.json
-        },
-      );
+      const result = await this.sandbox.executeCLI({
+        command: 'claude',
+        args: this.buildCLIArgs(prompt),
+        workspaceId,
+        workspacePath: this.workspace.getPath(workspaceId),
+        timeout: 90000, // 90 seconds for AI generation
+        env: {}, // Claude uses apiKeyHelper from .claude/settings.json
+      });
 
       // 6. Extract test content from CLI output
       const testContent = this.extractTestContent(result.stdout);

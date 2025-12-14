@@ -51,20 +51,17 @@ function validateEnvironment() {
 }
 
 async function bootstrap() {
-  // Validate environment variables before starting
   validateEnvironment();
 
   const app = await NestFactory.create(AppModule, {
     logger: getLogLevels(),
   });
 
-  // Enable CORS for frontend
   app.enableCors({
     origin: process.env.FRONTEND_URL || 'http://localhost:5173',
     credentials: true,
   });
 
-  // Enable global validation
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -81,6 +78,5 @@ async function bootstrap() {
   console.log(`💚 Health check at http://localhost:${port}/api/health\n`);
 }
 
-// not needed for this situation
 // eslint-disable-next-line @typescript-eslint/no-floating-promises
 bootstrap();

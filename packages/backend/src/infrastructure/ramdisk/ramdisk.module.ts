@@ -3,9 +3,9 @@ import { RamdiskService } from './ramdisk.service';
 
 /**
  * Ramdisk Module
- * 
+ *
  * Provides RAM disk service globally to all modules
- * 
+ *
  * The @Global() decorator makes RamdiskService available
  * to all modules without explicit imports
  */

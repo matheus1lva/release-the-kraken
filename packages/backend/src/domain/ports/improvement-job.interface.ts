@@ -44,7 +44,9 @@ export interface IImprovementJobRepository {
    * @param repositoryId Repository ID
    * @returns Latest ImprovementJob entity or null
    */
-  findLatestByRepositoryId(repositoryId: string): Promise<ImprovementJob | null>;
+  findLatestByRepositoryId(
+    repositoryId: string,
+  ): Promise<ImprovementJob | null>;
 
   /**
    * Finds jobs by status

@@ -13,7 +13,7 @@ export interface JobFile {
 /**
  * ImprovementJob domain entity (Aggregate Root)
  * Represents a test generation job for improving coverage of multiple files
- * 
+ *
  * A single job processes all low-coverage files in a repository and creates
  * one PR with all the generated tests.
  */

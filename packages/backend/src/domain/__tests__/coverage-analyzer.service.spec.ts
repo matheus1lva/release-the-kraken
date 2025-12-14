@@ -14,7 +14,15 @@ describe('CoverageAnalyzerDomainService', () => {
     coverage: number,
     totalLines: number = 100,
   ): CoverageFile => {
-    return new CoverageFile(id, path, coverage, [], 'repo-123', totalLines, Math.round((coverage / 100) * totalLines));
+    return new CoverageFile(
+      id,
+      path,
+      coverage,
+      [],
+      'repo-123',
+      totalLines,
+      Math.round((coverage / 100) * totalLines),
+    );
   };
 
   describe('identifyFilesNeedingImprovement', () => {
@@ -61,9 +69,9 @@ describe('CoverageAnalyzerDomainService', () => {
 
     it('should sort by priority (lower coverage + more lines = higher priority)', () => {
       const files = [
-        createFile('1', 'src/small-high.ts', 70, 50),   // Higher coverage, fewer lines
-        createFile('2', 'src/large-low.ts', 30, 200),   // Lower coverage, more lines
-        createFile('3', 'src/medium.ts', 50, 100),      // Medium
+        createFile('1', 'src/small-high.ts', 70, 50), // Higher coverage, fewer lines
+        createFile('2', 'src/large-low.ts', 30, 200), // Lower coverage, more lines
+        createFile('3', 'src/medium.ts', 50, 100), // Medium
       ];
 
       const result = service.identifyFilesNeedingImprovement(files);

@@ -8,7 +8,7 @@ import chalk from 'chalk';
 /**
  * CLI Command: List Jobs
  * Usage: pnpm cli list
- * 
+ *
  * Displays:
  * - Jobs grouped by repository
  * - Number of files being processed
@@ -39,7 +39,9 @@ export class ListCommand extends CommandRunner {
       if (jobs.length === 0) {
         console.log(chalk.yellow('No jobs found.\n'));
         console.log(
-          chalk.gray('Run "pnpm cli analyze <repo-url>" to analyze a repository\n'),
+          chalk.gray(
+            'Run "pnpm cli analyze <repo-url>" to analyze a repository\n',
+          ),
         );
         return;
       }

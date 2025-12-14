@@ -15,7 +15,7 @@ interface ImproveCommandOptions {
  * Usage: pnpm cli improve <repository-id> [--wait]
  *
  * Triggers test generation jobs for ALL low-coverage files in a repository
- * 
+ *
  * Options:
  * --wait, -w: Wait for job completion and show PR URL when ready
  */
@@ -55,9 +55,7 @@ export class ImproveCommand extends CommandRunner {
 
     // Validate required API key
     if (!anthropicApiKey) {
-      console.error(
-        chalk.red('\n❌ ANTHROPIC_API_KEY not set in .env file\n'),
-      );
+      console.error(chalk.red('\n❌ ANTHROPIC_API_KEY not set in .env file\n'));
       process.exit(1);
     }
 
@@ -72,9 +70,7 @@ export class ImproveCommand extends CommandRunner {
         console.log(
           chalk.yellow(`⚠️  No files found for repository: ${repositoryId}\n`),
         );
-        console.log(
-          chalk.gray('Run: pnpm cli analyze <repo-url> first\n'),
-        );
+        console.log(chalk.gray('Run: pnpm cli analyze <repo-url> first\n'));
         process.exit(1);
       }
 
@@ -84,11 +80,7 @@ export class ImproveCommand extends CommandRunner {
       );
 
       console.log(chalk.bold('Coverage Summary:'));
-      console.log(
-        chalk.gray(
-          `├─ Total files: ${allFiles.length}`,
-        ),
-      );
+      console.log(chalk.gray(`├─ Total files: ${allFiles.length}`));
       console.log(
         chalk.gray(
           `├─ Low coverage (<80%): ${chalk.yellow(lowCoverageFiles.length)}`,
@@ -142,7 +134,9 @@ export class ImproveCommand extends CommandRunner {
         await this.waitForJobCompletion(result.jobId);
       } else {
         console.log(
-          chalk.gray(`View progress: ${chalk.blue('pnpm cli status ' + result.jobId)}`),
+          chalk.gray(
+            `View progress: ${chalk.blue('pnpm cli status ' + result.jobId)}`,
+          ),
         );
         console.log(
           chalk.gray(`Dashboard: ${chalk.blue('http://localhost:5173')}\n`),
@@ -200,7 +194,9 @@ export class ImproveCommand extends CommandRunner {
       } catch (error) {
         const errorMessage =
           error instanceof Error ? error.message : String(error);
-        console.error(chalk.red(`\n❌ Error checking job status: ${errorMessage}\n`));
+        console.error(
+          chalk.red(`\n❌ Error checking job status: ${errorMessage}\n`),
+        );
         process.exit(1);
       }
     }

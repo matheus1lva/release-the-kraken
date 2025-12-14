@@ -44,7 +44,7 @@ import { CoverageAnalyzerDomainService } from '../domain/services/coverage-analy
     GetJobStatusUseCase,
     ListLowCoverageFilesUseCase,
     ListJobsUseCase,
-    
+
     // Export modules so CLI can access repositories
     DatabaseModule,
   ],

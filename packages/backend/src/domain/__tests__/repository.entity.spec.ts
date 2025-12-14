@@ -41,7 +41,9 @@ describe('Repository Entity', () => {
     });
 
     it('should parse HTTPS GitHub URL with .git extension', () => {
-      const result = Repository.fromUrl('https://github.com/facebook/react.git');
+      const result = Repository.fromUrl(
+        'https://github.com/facebook/react.git',
+      );
 
       expect(result.owner).toBe('facebook');
       expect(result.name).toBe('react');

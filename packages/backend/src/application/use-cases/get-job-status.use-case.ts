@@ -21,16 +21,15 @@ export class GetJobStatusUseCase {
   async execute(jobId: string): Promise<JobStatusResponseDto> {
     this.logger.log(`Fetching job status: ${jobId}`);
 
-    // Fetch job
     const job = await this.jobRepository.findById(jobId);
     if (!job) {
       throw new NotFoundException(`Job ${jobId} not found`);
     }
 
-    // Fetch repository info
-    const repository = await this.repositoryRepository.findById(job.repositoryId);
+    const repository = await this.repositoryRepository.findById(
+      job.repositoryId,
+    );
 
-    // Fetch file info for all files in job
     const files = await Promise.all(
       job.fileIds.map(async (fileId) => {
         const file = await this.fileRepository.findById(fileId);
@@ -45,13 +44,9 @@ export class GetJobStatusUseCase {
       }),
     );
 
-    // Filter out nulls
     const validFiles = files.filter((f) => f !== null);
-
-    // Calculate duration if job has started
     const duration = job.getDuration();
 
-    // Map to response DTO
     return {
       id: job.id,
       status: job.status,
