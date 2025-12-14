@@ -62,6 +62,9 @@ importers:
       nest-commander:
         specifier: ^3.20.1
         version: 3.20.1(@nestjs/common@11.1.9(class-transformer@0.5.1)(class-validator@0.14.3)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.1.9)(@types/inquirer@8.2.12)(@types/node@22.19.2)(typescript@5.9.3)
+      ramdsk:
+        specifier: ^0.1.1
+        version: 0.1.1
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -3614,6 +3617,10 @@ packages:
     resolution: {integrity: sha512-YWWTjgABSKcvs/nWBi9PycY/JiPJqOD4JA6o9Sej2AtvSGarXxKC3OQSk4pAarbdQlKAh5D4FCQkJNkW+GAn3w==}
     engines: {node: '>=0.6'}
 
+  ramdsk@0.1.1:
+    resolution: {integrity: sha512-GbRMb5wWhvEiG/nNHwjhwLtzaocEmL3mYoNOylE8VhvZPJk86xILmERo/bzSJWCsxaIRJqcbxPVh37geBHkSWQ==}
+    engines: {node: '>=12.13.0'}
+
   randombytes@2.1.0:
     resolution: {integrity: sha512-vYl3iOX+4CKUWuxGi9Ukhie6fsqXqS9FE2Zaic4tNFD2N2QQaXOMFbuKK4QmDHC0JO6B1Zp41J0LpT0oR68amQ==}
 
@@ -3841,6 +3848,10 @@ packages:
   source-map@0.7.6:
     resolution: {integrity: sha512-i5uvt8C3ikiWeNZSVZNWcfZPItFQOsYTUAOkcUPGd8DqDy1uOUikjt5dG+uRlwyvR108Fb9DOd4GvXfT0N2/uQ==}
     engines: {node: '>= 12'}
+
+  spown@0.1.2:
+    resolution: {integrity: sha512-rVzTTpKA4lRV9cciiupjNeOab4e18r55iJ0lKoExig97+x0iibQYrJsmDWHMcxHU2KrZKibDco7jRGwAOPP9gA==}
+    engines: {node: '>=12.13.0'}
 
   sprintf-js@1.0.3:
     resolution: {integrity: sha512-D9cPgkvLlV3t3IzL0D0YLvGA9Ahk4PcvVwUbN0dSGr1aP0Nrt4AEnTUbuGvquEC0mA64Gqt1fzirlRs5ibXx8g==}
@@ -4197,6 +4208,10 @@ packages:
   uint8array-extras@1.5.0:
     resolution: {integrity: sha512-rvKSBiC5zqCCiDZ9kAOszZcDvdAHwwIKJG33Ykj43OKcWsnmcBRL09YTU4nOeHZ8Y2a7l1MgTd08SBe9A8Qj6A==}
     engines: {node: '>=18'}
+
+  unchunk@0.2.0:
+    resolution: {integrity: sha512-YCLirV/l/07kBV6yVcvenfpDVfRT/PXspzi1BsMgCLo7C8yNGEosBPdkcs3qGESoEop81G8sYXh06CcUyoTuig==}
+    engines: {node: '>=12.13.0'}
 
   undici-types@6.21.0:
     resolution: {integrity: sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ==}
@@ -8147,6 +8162,10 @@ snapshots:
     dependencies:
       side-channel: 1.1.0
 
+  ramdsk@0.1.1:
+    dependencies:
+      spown: 0.1.2
+
   randombytes@2.1.0:
     dependencies:
       safe-buffer: 5.2.1
@@ -8426,6 +8445,12 @@ snapshots:
   source-map@0.7.4: {}
 
   source-map@0.7.6: {}
+
+  spown@0.1.2:
+    dependencies:
+      cross-spawn: 7.0.6
+      signal-exit: 3.0.7
+      unchunk: 0.2.0
 
   sprintf-js@1.0.3: {}
 
@@ -8767,6 +8792,8 @@ snapshots:
       '@lukeed/csprng': 1.1.0
 
   uint8array-extras@1.5.0: {}
+
+  unchunk@0.2.0: {}
 
   undici-types@6.21.0: {}
 

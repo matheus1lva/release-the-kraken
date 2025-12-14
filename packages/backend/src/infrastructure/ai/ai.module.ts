@@ -4,6 +4,7 @@ import { ClaudeCLIProvider } from './claude-cli.provider';
 import { SandboxService } from './sandbox.service';
 import { EnhancedSandboxService } from './enhanced-sandbox.service';
 import { WorkspaceService } from './workspace.service';
+import { RamdiskModule } from '../ramdisk/ramdisk.module';
 
 /**
  * AI Module (Infrastructure Layer)
@@ -21,11 +22,12 @@ import { WorkspaceService } from './workspace.service';
  *
  * Dependencies:
  * - ConfigModule: For ANTHROPIC_API_KEY and sandbox settings
+ * - RamdiskModule: For high-performance temp storage
  * - SandboxService: Base sandbox service
  * - WorkspaceService: For temporary workspace management
  */
 @Module({
-  imports: [ConfigModule],
+  imports: [ConfigModule, RamdiskModule],
   providers: [
     ClaudeCLIProvider,
     SandboxService,

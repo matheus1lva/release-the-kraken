@@ -4,8 +4,8 @@ import * as path from 'path';
 import simpleGit, { SimpleGit } from 'simple-git';
 import { promises as fs } from 'fs';
 import { v4 as uuidv4 } from 'uuid';
-import * as os from 'os';
 import { glob } from 'glob';
+import { RamdiskService } from '../ramdisk/ramdisk.service';
 
 export interface CoverageData {
   filePath: string;
@@ -29,7 +29,7 @@ export interface TypeScriptFile {
  * - Job Processing: Git cloning (better context for AI) ✅
  *
  * Security measures for cloning:
- * - Isolated temp directories per job
+ * - Isolated temp directories per job (on RAM disk for performance)
  * - Tokens in memory only (never written to disk)
  * - Guaranteed cleanup via finally blocks
  * - Process isolation when used with SandboxService
@@ -37,6 +37,8 @@ export interface TypeScriptFile {
 @Injectable()
 export class GitHubService {
   private readonly logger = new Logger(GitHubService.name);
+
+  constructor(private readonly ramdisk: RamdiskService) {}
 
   /**
    * Lists all TypeScript source files in repository
@@ -408,8 +410,12 @@ export class GitHubService {
     const dirName = repoHash
       ? `coverage-repo-${repoHash}`
       : `coverage-job-${uuidv4()}`;
-    const tempDir = path.join(os.tmpdir(), dirName);
+    // Use ramdisk if available, otherwise fall back to os.tmpdir()
+    const tempDir = path.join(this.ramdisk.getTempDir(), dirName);
     this.logger.debug(`[GitHub] cloneRepository: tempDir=${tempDir}`);
+    if (this.ramdisk.isEnabled()) {
+      this.logger.debug(`[GitHub] cloneRepository: Using RAM disk for maximum performance`);
+    }
     
     // Clean up directory if it already exists from a previous run
     this.logger.debug(`[GitHub] cloneRepository: Checking if directory exists...`);

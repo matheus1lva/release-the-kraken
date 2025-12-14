@@ -1,6 +1,7 @@
 import { Module, OnModuleInit, Logger } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ApiModule } from './presentation/api/api.module';
+import { RamdiskModule } from './infrastructure/ramdisk/ramdisk.module';
 import { SandboxManager } from '@anthropic-ai/sandbox-runtime';
 import {
     getSandboxConfig,
@@ -17,6 +18,9 @@ import {
       isGlobal: true,
       envFilePath: ['.env', '.env.local'],
     }),
+
+    // Ramdisk Module (must be before other modules so it initializes first)
+    RamdiskModule,
 
     // API Module (REST endpoints)
     ApiModule,

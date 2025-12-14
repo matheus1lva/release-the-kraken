@@ -22,8 +22,6 @@ This project implements **Domain-Driven Design (DDD)** with clear separation of 
 └── Presentation Layer    → REST API + CLI + React Dashboard
 ```
 
-See [ARCHITECTURE.md](./ARCHITECTURE.md) for detailed architecture documentation.
-
 ## ✨ Features
 
 ### Functional
@@ -187,29 +185,6 @@ Progress: 100%
 🎉 Pull Request: https://github.com/owner/repo/pull/42
 ```
 
-### REST API Usage
-
-```bash
-# Analyze repository
-curl -X POST http://localhost:3000/api/coverage/analyze \
-  -H "Content-Type: application/json" \
-  -d '{
-    "repoUrl": "https://github.com/owner/repo",
-    "githubToken": "ghp_xxxxx"
-  }'
-
-# Trigger improvement
-curl -X POST http://localhost:3000/api/jobs/improve \
-  -H "Content-Type: application/json" \
-  -d '{
-    "fileId": "<file-id>",
-    "githubToken": "ghp_xxxxx"
-  }'
-
-# Check job status
-curl http://localhost:3000/api/jobs/<job-id>
-```
-
 ### Web Dashboard Usage
 
 1. Open http://localhost:5173
@@ -249,57 +224,6 @@ kraken/
 - **API Key Management**: OpenAI key stored in environment variables only
 - **Input Validation**: All inputs validated using class-validator
 
-## 📊 Data Flow
-
-```
-User Input (Repo URL)
-    ↓
-Analyze Repository Use Case
-    ↓
-GitHub Service (Clone Repo)
-    ↓
-Parse Coverage Report
-    ↓
-Domain Service (Identify Low Coverage Files)
-    ↓
-Save to SQLite
-    ↓
-Return Analysis Results
-    ↓
-User Triggers Improvement
-    ↓
-Create Job (PENDING)
-    ↓
-Job Queue (Serialized per repo)
-    ↓
-Job Processor
-    ├→ Fetch file content
-    ├→ OpenAI Service (Generate tests)
-    ├→ GitHub Service (Create PR)
-    └→ Update job status (COMPLETED)
-```
-
-## 🧪 Testing
-
-```bash
-# Run backend tests
-cd backend
-pnpm test
-
-# Build backend
-pnpm build
-
-# Run test-repo coverage
-cd test-repo
-pnpm test:coverage
-```
-
-## 📚 Documentation
-
-- [ARCHITECTURE.md](./ARCHITECTURE.md) - Detailed architecture and DDD design
-- [DOMAIN_GLOSSARY.md](./DOMAIN_GLOSSARY.md) - Ubiquitous language and domain model
-- [API.md](./API.md) - REST API documentation
-
 ## 🛠️ Technology Stack
 
 **Backend:**
@@ -314,15 +238,3 @@ pnpm test:coverage
 - React 19 + TypeScript
 - Vite
 - Tailwind CSS
-
-## 🤝 Contributing
-
-This is a technical assessment project. See assignment requirements for evaluation criteria.
-
-## 📝 License
-
-MIT
-
-## 👤 Author
-
-Created for Kraken Technical Assessment

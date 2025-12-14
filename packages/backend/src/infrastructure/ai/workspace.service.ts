@@ -2,13 +2,14 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { v4 as uuidv4 } from 'uuid';
+import { RamdiskService } from '../ramdisk/ramdisk.service';
 
 /**
  * Workspace Service (Infrastructure Layer)
  * Manages temporary isolated workspaces for AI CLI execution
  *
  * Security features:
- * - Isolated directories per workspace
+ * - Isolated directories per workspace (on RAM disk for performance)
  * - Automatic cleanup on startup
  * - Guaranteed cleanup after use
  * - Prevents directory traversal
@@ -16,7 +17,12 @@ import { v4 as uuidv4 } from 'uuid';
 @Injectable()
 export class WorkspaceService implements OnModuleInit {
   private readonly logger = new Logger(WorkspaceService.name);
-  private readonly baseDir = path.join(process.cwd(), 'temp', 'workspaces');
+  private baseDir: string; // Will be set in constructor
+
+  constructor(private readonly ramdisk: RamdiskService) {
+    // Use ramdisk if available, otherwise use project temp directory
+    this.baseDir = path.join(this.ramdisk.getTempDir(), 'kraken-workspaces');
+  }
 
   /**
    * Initialize workspace service
@@ -32,6 +38,9 @@ export class WorkspaceService implements OnModuleInit {
     await this.cleanupAll();
 
     this.logger.log(`Workspace base directory: ${this.baseDir}`);
+    if (this.ramdisk.isEnabled()) {
+      this.logger.log('✅ Using RAM disk for AI workspaces (maximum performance)');
+    }
   }
 
   /**
